@@ -31,7 +31,7 @@ def fixture(vault):
              for i,name in [('one','ゆう'),('two',None)]]
     tables = {
         'shops':[dict(id='shop',name='抹茶',address=None,lat=33.60,lng=130.40)],
-        'titles':[dict(id='award',name='一杯',description=None,type='POST_COUNT',condition={'count':1},rarity='COMMON',createdAt=DATE)],
+        'titles':[dict(id='award',name='一杯',description=None,type='POST_COUNT',condition={'minPosts':1},rarity='COMMON',createdAt=DATE)],
         'users':users,
         'posts':[dict(id='post',title='お抹茶',category='DRINK',comment=None,bitterness=7,richness=8,sweetness=3,
                       userId='one',shopId='shop',createdAt=DATE,updatedAt=DATE)],
@@ -195,6 +195,12 @@ class MigrationTest(unittest.TestCase):
             with patch('source.request',return_value=(PNG,{'Content-Type':'image/png','ETag':'second'})):
                 with self.assertRaisesRegex(Problem,'version changed'):
                     fetch_object(obj)
+
+    def test_ambiguous_legacy_title_threshold_blocks_before_copy(self):
+        self.snap['tables']['titles'][0]['condition']={'minPosts':'2'}
+        with self.assertRaisesRegex(Problem,'non-numeric award threshold'):
+            self.run_apply()
+        self.assertFalse(self.target.keys())
 
     def test_orphan_and_fk_integrity(self):
         self.snap['tables']['likes'][0]['userId']='missing'

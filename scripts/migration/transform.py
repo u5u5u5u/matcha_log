@@ -85,7 +85,16 @@ def plan(snap, vault):
             if table == 'posts':
                 row['title_search'] = row['title'].lower()
             if table == 'titles':
-                row['condition'] = encode(row['condition']).decode()
+                condition = row['condition']
+                rule = row['type']
+                threshold = {'POST_COUNT': 'minPosts', 'TASTE_BITTER': 'minTotal',
+                             'TASTE_RICH': 'minTotal', 'TASTE_SWEET': 'minTotal'}.get(rule)
+                if threshold:
+                    require(condition is not None, 'null award rule requires review')
+                    if isinstance(condition, dict) and threshold in condition:
+                        require(type(condition[threshold]) in (int, float),
+                                'non-numeric award threshold requires review before migration')
+                row['condition'] = encode(condition).decode()
             dest.append(row)
         result[table] = dest
     owns = {(r['user_id'], r['title_id']) for r in result['user_titles']}
