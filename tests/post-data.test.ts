@@ -53,6 +53,15 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   await db.insert(users).values([{ id: alice, email: "alice@example.test" }, { id: bob, email: "bob@example.test" }]);
   const [granted] = await db.insert(titles).values({ name: "初投稿", type: "POST_COUNT", condition: { minPosts: 1 } }).returning();
   await db.insert(titles).values({ name: "三回", type: "POST_COUNT", condition: { minPosts: 3 } });
+  const longName = "宇治の抹茶菓子とほうじ茶を提供する専門店";
+  const longShop = longName + "・沖縄 Café 50%";
+  await db.insert(shops).values({ id: "long-search", name: longShop, nameSearch: longShop.toLowerCase() });
+  const find = (term: string) => db.select({ id: shops.id }).from(shops).where(containsSearchTerm(shops.nameSearch, term));
+  for (const term of [longName, longName + "%café", longName + "_沖縄", longName + "%50\\%", "_".repeat(55) + "%"]) {
+    assert.equal((await find(term)).length, term.startsWith("_") ? 0 : 1, term);
+  }
+  assert.equal((await find(longName + "_大阪")).length, 0);
+  await db.delete(shops).where(eq(shops.id, "long-search"));
   const input: PostInput = {
     title: "宇治 Matcha Café", category: "SWEET", bitterness: 6, sweetness: 3, richness: 10, comment: "",
     shop: "茶屋", shopLat: 0, shopLng: null, urls: [`/media/imported/${"1".repeat(64)}.jpg`, `/media/imported/${"2".repeat(64)}.jpg`],
