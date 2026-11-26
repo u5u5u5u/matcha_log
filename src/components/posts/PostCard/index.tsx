@@ -60,10 +60,8 @@ const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
             <div className={styles.postCardLikeButton}>
               <LikeButtonInlineWrapper
                 postId={post.id}
-                initialLiked={
-                  !!(myId && post.likes.some((like) => like.userId === myId))
-                }
-                initialLikeCount={post.likes.length}
+                initialLiked={post.likedByViewer}
+                initialLikeCount={post.likeCount}
                 onUpdate={onUpdate}
               />
             </div>

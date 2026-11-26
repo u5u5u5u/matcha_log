@@ -1,6 +1,10 @@
 export const dynamic = "force-dynamic";
 
-import { supabase, mapToCamel } from "@/lib/supabase";
+import { getDb } from "@/lib/db";
+import { eq } from "drizzle-orm";
+import { getCurrentUser } from "@/lib/auth";
+import { readPosts } from "@/lib/data/posts";
+import { posts } from "@/lib/db/schema";
 import { notFound } from "next/navigation";
 import React from "react";
 import PostDetailClient from "@/components/post/id/PostDetailClient";
@@ -11,16 +15,10 @@ export default async function PostDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { data: rawPost } = await supabase
-    .from("posts")
-    .select(
-      "*, images(*), shop:shops(*), user:users(id,email,name,icon_url,created_at,updated_at), likes(*)",
-    )
-    .eq("id", id)
-    .single();
-  if (!rawPost) return notFound();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const post = mapToCamel(rawPost) as any;
-  const likeCount = (rawPost.likes as { id: string }[])?.length ?? 0;
-  return <PostDetailClient post={post} likeCount={likeCount} />;
+  const db = await getDb();
+  const viewer = await getCurrentUser();
+  const [post] = await readPosts(db, { where: eq(posts.id, id), viewerId: viewer?.id });
+  if (!post) return notFound();
+  return <PostDetailClient post={post} likeCount={post.likeCount}
+    initialLiked={post.likedByViewer} editable={post.userId === viewer?.id} />;
 }

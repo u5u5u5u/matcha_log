@@ -1,6 +1,10 @@
 export const dynamic = "force-dynamic";
 
-import { supabase, mapToCamel } from "@/lib/supabase";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import { posts as postTable, shops } from "@/lib/db/schema";
+import { containsSearchTerm } from "@/lib/data/search";
+import { readPosts } from "@/lib/data/posts";
 import Image from "next/image";
 import Link from "next/link";
 import React from "react";
@@ -9,7 +13,7 @@ import styles from "./page.module.scss";
 type Category = "SWEET" | "DRINK";
 
 function normalizeTextParam(value?: string) {
-  const normalized = value?.trim();
+  const normalized = typeof value === "string" ? value.trim() : undefined;
   return normalized ? normalized : undefined;
 }
 
@@ -86,57 +90,20 @@ export default async function SearchPage({
   const bitternessRange = normalizeRange(bMin, bMax);
   const sweetnessRange = normalizeRange(sMin, sMax);
 
-  let query = supabase
-    .from("posts")
-    .select("*, images(*), shop:shops(*), user:users(id,email,name,icon_url)")
-    .order("created_at", { ascending: false })
-    .limit(20);
-
-  if (textQuery) query = query.ilike("title", `%${textQuery}%`);
-  if (category) query = query.eq("category", category);
-  if (richnessRange.min !== undefined)
-    query = query.gte("richness", richnessRange.min);
-  if (richnessRange.max !== undefined)
-    query = query.lte("richness", richnessRange.max);
-  if (bitternessRange.min !== undefined)
-    query = query.gte("bitterness", bitternessRange.min);
-  if (bitternessRange.max !== undefined)
-    query = query.lte("bitterness", bitternessRange.max);
-  if (sweetnessRange.min !== undefined)
-    query = query.gte("sweetness", sweetnessRange.min);
-  if (sweetnessRange.max !== undefined)
-    query = query.lte("sweetness", sweetnessRange.max);
-
-  let shopIds: string[] | undefined;
-  if (shopQuery) {
-    const { data: rawShops } = await supabase
-      .from("shops")
-      .select("id")
-      .ilike("name", `%${shopQuery}%`)
-      .limit(100);
-
-    shopIds = (rawShops ?? []).map((shopRow) => shopRow.id);
-    if (shopIds.length > 0) {
-      query = query.in("shop_id", shopIds);
-    }
-  }
-
-  // すべての検索条件はサーバーサイドで適用する
-  const rawPosts =
-    shopIds !== undefined && shopIds.length === 0 ? [] : (await query).data;
-  const posts = mapToCamel<
-    {
-      id: string;
-      title: string;
-      category: string;
-      richness: number;
-      bitterness: number;
-      sweetness: number;
-      images: { url: string }[];
-      shop: { name: string } | null;
-    }[]
-  >(rawPosts ?? []);
-
+  const db = await getDb();
+  const where = and(
+    textQuery ? containsSearchTerm(postTable.titleSearch, textQuery) : undefined,
+    category ? eq(postTable.category, category) : undefined,
+    richnessRange.min === undefined ? undefined : gte(postTable.richness, richnessRange.min),
+    richnessRange.max === undefined ? undefined : lte(postTable.richness, richnessRange.max),
+    bitternessRange.min === undefined ? undefined : gte(postTable.bitterness, bitternessRange.min),
+    bitternessRange.max === undefined ? undefined : lte(postTable.bitterness, bitternessRange.max),
+    sweetnessRange.min === undefined ? undefined : gte(postTable.sweetness, sweetnessRange.min),
+    sweetnessRange.max === undefined ? undefined : lte(postTable.sweetness, sweetnessRange.max),
+    shopQuery ? inArray(postTable.shopId, db.select({ id: shops.id }).from(shops)
+      .where(containsSearchTerm(shops.nameSearch, shopQuery)).limit(100)) : undefined,
+  );
+  const posts = await readPosts(db, { where, take: 20 });
   const activeFilterLabels = [
     category
       ? `カテゴリ: ${category === "SWEET" ? "スイーツ" : "ドリンク"}`

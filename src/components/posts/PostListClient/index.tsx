@@ -20,10 +20,11 @@ export default function PostListClient() {
   const fetchData = async () => {
     try {
       const result = await getPosts();
-      if (result.error) {
-        setError(result.error);
+      if (result.posts) {
+        setError(null);
+        setData({ posts: result.posts, myId: result.myId });
       } else {
-        setData(result as PostsResponse);
+        setError(result.error);
       }
     } catch {
       setError("投稿の取得に失敗しました");

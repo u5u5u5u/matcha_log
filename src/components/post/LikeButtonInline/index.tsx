@@ -24,9 +24,9 @@ export default function LikeButtonInline({
     if (loading) return;
     setLoading(true);
     const result = liked ? await unlikePost(postId) : await likePost(postId);
-    if (result.ok) {
+    if (result.ok && result.likeCount !== undefined) {
       setLiked(!liked);
-      setLikeCount((c) => c + (liked ? -1 : 1));
+      setLikeCount(result.likeCount);
       // いいね状態が変更されたらリスト更新
       if (onUpdate) {
         onUpdate();
