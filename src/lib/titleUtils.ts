@@ -1,115 +1,27 @@
-import { supabase } from "@/lib/supabase";
-import type { TitleTypeEnum } from "@/types/database";
+import { sql } from "drizzle-orm";
+import type { AppDatabase } from "./db";
+import { newUuid, posts, titles, userTitles, utcNow } from "./db/schema";
 
-/**
- * ユーザーの称号獲得状況を更新する
- */
-export async function updateUserTitles(userId: string) {
-  try {
-    // ユーザーの存在確認
-    const { data: user } = await supabase
-      .from("users")
-      .select("id")
-      .eq("id", userId)
-      .single();
-
-    if (!user) {
-      console.error("User not found:", userId);
-      return;
-    }
-
-    // ユーザーの投稿を取得
-    const { data: posts } = await supabase
-      .from("posts")
-      .select("bitterness, richness, sweetness")
-      .eq("user_id", userId);
-
-    // 既に獲得している称号を取得
-    const { data: userTitles } = await supabase
-      .from("user_titles")
-      .select("title_id")
-      .eq("user_id", userId);
-
-    const postCount = posts?.length ?? 0;
-    const tasteStats = {
-      totalBitterness: posts?.reduce((s, p) => s + p.bitterness, 0) ?? 0,
-      totalRichness: posts?.reduce((s, p) => s + p.richness, 0) ?? 0,
-      totalSweetness: posts?.reduce((s, p) => s + p.sweetness, 0) ?? 0,
-    };
-
-    // 全称号を取得
-    const { data: allTitles } = await supabase.from("titles").select("*");
-
-    if (!allTitles) return;
-
-    const existingTitleIds = new Set(userTitles?.map((ut) => ut.title_id) ?? []);
-
-    const newTitles = [];
-
-    for (const title of allTitles) {
-      if (existingTitleIds.has(title.id)) continue;
-
-      const condition = title.condition as {
-        minPosts?: number;
-        minTotal?: number;
-      };
-      let shouldUnlock = false;
-
-      switch (title.type as TitleTypeEnum) {
-        case "POST_COUNT":
-          if (
-            condition.minPosts !== undefined &&
-            postCount >= condition.minPosts
-          ) {
-            shouldUnlock = true;
-          }
-          break;
-
-        case "TASTE_BITTER":
-          if (
-            condition.minTotal !== undefined &&
-            tasteStats.totalBitterness >= condition.minTotal
-          ) {
-            shouldUnlock = true;
-          }
-          break;
-
-        case "TASTE_RICH":
-          if (
-            condition.minTotal !== undefined &&
-            tasteStats.totalRichness >= condition.minTotal
-          ) {
-            shouldUnlock = true;
-          }
-          break;
-
-        case "TASTE_SWEET":
-          if (
-            condition.minTotal !== undefined &&
-            tasteStats.totalSweetness >= condition.minTotal
-          ) {
-            shouldUnlock = true;
-          }
-          break;
-      }
-
-      if (shouldUnlock) {
-        newTitles.push(title);
-      }
-    }
-
-    // 新しい称号を登録
-    for (const title of newTitles) {
-      await supabase.from("user_titles").insert({
-        user_id: userId,
-        title_id: title.id,
-        unlocked_at: new Date().toISOString(),
-      });
-    }
-
-    return newTitles;
-  } catch (error) {
-    console.error("Error updating user titles:", error);
-    return [];
-  }
+// Run after the post INSERT in the same D1 batch. Totals include the new post.
+// Source rules do not award TASTE_BALANCE. Existing awards survive edits and deletes.
+export function awardUserTitles(db: AppDatabase, userId: string) {
+  return db.insert(userTitles).select(sql`
+    SELECT ${newUuid}, ${userId}, ${titles.id}, ${utcNow}
+    FROM ${titles}
+    CROSS JOIN (
+      SELECT count(*) AS post_count,
+             coalesce(sum(bitterness), 0) AS bitter,
+             coalesce(sum(richness), 0) AS rich,
+             coalesce(sum(sweetness), 0) AS sweet
+      FROM ${posts}
+      WHERE ${posts.userId} = ${userId}
+    ) AS totals
+    WHERE CASE ${titles.type}
+      WHEN 'POST_COUNT' THEN totals.post_count >= json_extract(${titles.condition}, '$.minPosts')
+      WHEN 'TASTE_BITTER' THEN totals.bitter >= json_extract(${titles.condition}, '$.minTotal')
+      WHEN 'TASTE_RICH' THEN totals.rich >= json_extract(${titles.condition}, '$.minTotal')
+      WHEN 'TASTE_SWEET' THEN totals.sweet >= json_extract(${titles.condition}, '$.minTotal')
+      ELSE 0
+    END
+  `).onConflictDoNothing({ target: [userTitles.userId, userTitles.titleId] });
 }
