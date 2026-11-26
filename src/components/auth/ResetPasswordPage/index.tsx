@@ -6,7 +6,7 @@ import { Button } from "../../util/button";
 import Link from "next/link";
 import styles from "./index.module.scss";
 import { z } from "zod";
-import { requestPasswordReset } from "@/app/actions/auth";
+import { authClient } from "@/lib/auth/client";
 
 const schema = z.object({
   email: z
@@ -35,16 +35,18 @@ export default function ResetPasswordPage() {
 
     const result = schema.safeParse(form);
     if (!result.success) {
-      setError(result.error.errors[0].message);
+      setError(result.error.issues[0].message);
       return;
     }
 
     setLoading(true);
     try {
-      const data = await requestPasswordReset(form.email);
+      const { error } = await authClient.requestPasswordReset({
+        email: result.data.email,
+      });
 
-      if (data.error) {
-        setError(data.error);
+      if (error) {
+        setError("リセットをリクエストできませんでした。しばらく待ってお試しください");
       } else {
         setSuccess(
           "パスワードリセットのメールを送信しました。メールをご確認ください。",

@@ -6,13 +6,13 @@ import { Button } from "../../util/button";
 import Link from "next/link";
 import styles from "./index.module.scss";
 import { z } from "zod";
-import { signup } from "@/app/actions/auth";
+import { authClient } from "@/lib/auth/client";
 
 const schema = z.object({
   email: z
     .string()
     .email({ message: "有効なメールアドレスを入力してください" }),
-  password: z.string().min(6, { message: "6文字以上で入力してください" }),
+  password: z.string().min(8, { message: "8文字以上で入力してください" }),
   name: z.string().min(1, { message: "お名前を入力してください" }),
 });
 
@@ -36,19 +36,14 @@ export default function SignupPage() {
     setError(null);
     const result = schema.safeParse(form);
     if (!result.success) {
-      setError(result.error.errors[0].message);
+      setError(result.error.issues[0].message);
       return;
     }
     setLoading(true);
     try {
-      const formData = new FormData();
-      formData.append("email", form.email);
-      formData.append("password", form.password);
-      formData.append("name", form.name);
-
-      const data = await signup(formData);
-      if (data.error) {
-        setError(data.error);
+      const { error } = await authClient.signUp.email(result.data);
+      if (error) {
+        setError(error.status === 429 ? "しばらく待ってもう一度お試しください" : "登録できませんでした。入力内容をご確認ください");
       } else {
         window.location.href = "/login";
       }

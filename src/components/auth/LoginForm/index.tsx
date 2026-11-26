@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/util/button";
 import { Input } from "@/components/util/input";
-import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
+import { authClient } from "@/lib/auth/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
@@ -19,17 +19,18 @@ export default function LoginForm() {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    const supabase = createSupabaseBrowserClient();
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    setLoading(false);
-    if (error) {
-      setError("メールアドレスまたはパスワードが正しくありません");
-    } else {
-      router.push("/posts");
-      router.refresh();
+    try {
+      const { error } = await authClient.signIn.email({ email, password });
+      if (error) {
+        setError(error.status === 429 ? "しばらく待ってもう一度お試しください" : "メールアドレスまたはパスワードが正しくありません");
+      } else {
+        router.push("/posts");
+        router.refresh();
+      }
+    } catch {
+      setError("通信エラーが発生しました");
+    } finally {
+      setLoading(false);
     }
   };
 

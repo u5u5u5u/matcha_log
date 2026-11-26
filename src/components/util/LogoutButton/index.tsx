@@ -1,7 +1,7 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
+import { authClient } from "@/lib/auth/client";
 import { useState } from "react";
 import { Button } from "../button";
 import Modal from "../Modal";
@@ -10,11 +10,16 @@ import styles from "./index.module.scss"; // Assuming you have some styles defin
 export default function LogoutButton() {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  const [error, setError] = useState(false);
+
   const handleLogout = async () => {
-    const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signOut();
-    setIsModalOpen(false);
-    window.location.href = "/login";
+    try {
+      const result = await authClient.signOut();
+      if (result.error) setError(true);
+      else window.location.href = "/login";
+    } catch {
+      setError(true);
+    }
   };
 
   return (
@@ -34,6 +39,7 @@ export default function LogoutButton() {
       >
         <div className={styles.modalContent}>
           <h3>ログアウトしますか？</h3>
+          {error && <p role="alert">ログアウトできませんでした。もう一度お試しください。</p>}
           <div className={styles.buttonGroup}>
             <Button
               type="button"
