@@ -1,8 +1,7 @@
 "use client";
 
-import { heicTo } from "heic-to";
-import { useEffect, useState } from "react";
-import { isSupportedRemoteStorageUrl } from "@/lib/storageUrl";
+import { useEffect, useRef, useState } from "react";
+import { isHeicUrl } from "@/lib/storageUrl";
 
 interface HeicImageProps {
   src: string;
@@ -25,93 +24,40 @@ export default function HeicImage({
   onLoad,
   onError,
 }: HeicImageProps) {
-  const [displaySrc, setDisplaySrc] = useState<string>(src);
-  const [conversionFailed, setConversionFailed] = useState(false);
-  const [isConverting, setIsConverting] = useState(false);
-
-  // HEICファイルかどうかを判定
-  const isHeicFile = (url: string) => {
-    const result =
-      url.toLowerCase().includes(".heic") ||
-      url.toLowerCase().includes(".heif") ||
-      url.includes("content-type=image/heic") ||
-      url.includes("content-type=image/heif");
-    console.log("HeicImage判定:", { url, isHeicFile: result });
-    return result;
-  };
-
+  const [converted, setConverted] = useState<{ source: string; url: string }>();
+  const errorHandler = useRef(onError);
+  useEffect(() => { errorHandler.current = onError; }, [onError]);
   useEffect(() => {
-    const convertHeicIfNeeded = async () => {
-      if (!isHeicFile(src) || conversionFailed) {
-        setDisplaySrc(src);
-        return;
-      }
-
-      setIsConverting(true);
-
+    if (!isHeicUrl(src)) return;
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    async function convert() {
       try {
-        // 外部StorageのHEICファイルはプロキシ経由で取得
-        let fetchUrl = src;
-        if (isSupportedRemoteStorageUrl(src)) {
-          fetchUrl = `/api/image-proxy?url=${encodeURIComponent(src)}`;
-        }
-
-        console.log("HeicImage: HEICファイル取得開始", {
-          originalUrl: src,
-          fetchUrl,
-        });
-
-        const response = await fetch(fetchUrl);
-        if (!response.ok) {
-          throw new Error(
-            `Failed to fetch image: ${response.status} ${response.statusText}`,
-          );
-        }
-
+        const response = await fetch(src, { signal: controller.signal });
+        if (!response.ok) throw new Error("Image unavailable");
         const blob = await response.blob();
-        console.log("HeicImage: Blobサイズ", blob.size, "type:", blob.type);
-
-        // HEICをJPEGに変換
-        const convertedBlob = await heicTo({
-          blob: blob,
-          type: "image/jpeg",
-          quality: 0.9,
-        });
-
-        console.log("HeicImage: 変換完了", {
-          originalSize: blob.size,
-          convertedSize: convertedBlob.size,
-        });
-
-        // 変換されたBlobからURLを作成
-        const convertedUrl = URL.createObjectURL(convertedBlob);
-        setDisplaySrc(convertedUrl);
-        setIsConverting(false);
-
-        // クリーンアップ用のURLを保存
-        return () => {
-          URL.revokeObjectURL(convertedUrl);
-        };
-      } catch (error) {
-        console.error("HEIC conversion failed:", error);
-        setConversionFailed(true);
-        setIsConverting(false);
-
-        // 変換に失敗した場合はno-image.svgを表示
-        setDisplaySrc("/no-image.svg");
-
-        // 親コンポーネントのエラーハンドラーも呼び出す
-        if (onError) {
-          onError();
+        const { heicTo } = await import("heic-to");
+        const jpeg = await heicTo({ blob, type: "image/jpeg", quality: 0.9 });
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(jpeg);
+        setConverted({ source: src, url: objectUrl });
+      } catch {
+        if (!controller.signal.aborted) {
+          setConverted({ source: src, url: "/no-image.svg" });
+          errorHandler.current?.();
         }
       }
+    }
+    void convert();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-
-    convertHeicIfNeeded();
-  }, [src, conversionFailed, onError]);
+  }, [src]);
+  const displaySrc = isHeicUrl(src) ? (converted?.source === src ? converted.url : null) : src;
 
   // 変換中の場合はスピナーを表示
-  if (isHeicFile(src) && isConverting) {
+  if (!displaySrc) {
     return (
       <>
         <style>

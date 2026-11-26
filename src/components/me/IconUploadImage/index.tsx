@@ -3,7 +3,6 @@ import { Upload } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import styles from "./index.module.scss";
-import { heicTo } from "heic-to";
 import { compressImage, getFileSizeMB } from "@/lib/imageUtils";
 
 export default function PostUploadImage({
@@ -421,6 +420,7 @@ export default function PostUploadImage({
   // heicファイルをpngに変換する
   const convertHeicToPng = async (file: File) => {
     try {
+      const { heicTo } = await import("heic-to");
       const pngBlob = await heicTo({
         blob: file,
         type: "image/png",

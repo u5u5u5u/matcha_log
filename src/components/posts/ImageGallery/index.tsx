@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState, useRef } from "react";
 import HeicImage from "../../util/HeicImage";
-import { isSupportedRemoteStorageUrl } from "@/lib/storageUrl";
+import { isHeicUrl } from "@/lib/storageUrl";
 import styles from "./index.module.scss";
 
 interface ImageGalleryProps {
@@ -48,16 +48,9 @@ const ImageGallery = ({
     setImageErrors((prev) => ({ ...prev, [index]: true }));
   };
 
-  // HEICファイルかどうかを判定
-  const isHeicFile = (url: string) => {
-    return (
-      url.toLowerCase().includes(".heic") || url.toLowerCase().includes(".heif")
-    );
-  };
-
   // 適切な画像コンポーネントを返す関数
   const renderImage = (url: string, index: number, alt: string) => {
-    if (isHeicFile(url)) {
+    if (isHeicUrl(url)) {
       // HEICファイルの場合はHeicImageコンポーネントを使用（元のURLを直接渡す）
       return (
         <HeicImage
@@ -70,11 +63,9 @@ const ImageGallery = ({
         />
       );
     } else {
-      // 通常のファイルの場合は従来通りプロキシ経由で取得
-      const proxiedUrl = getSafeImageUrl(url, index);
       return (
         <Image
-          src={proxiedUrl}
+          src={url}
           alt={alt}
           width={width}
           height={height}
@@ -83,27 +74,6 @@ const ImageGallery = ({
         />
       );
     }
-  };
-
-  // 画像URLを安全にするヘルパー関数
-  const getSafeImageUrl = (url: string, index: number) => {
-    if (imageErrors[index]) {
-      return "/no-image.svg";
-    }
-
-    // 外部StorageのURLはプロキシ経由で取得
-    if (isSupportedRemoteStorageUrl(url)) {
-      // HEICファイルかどうかを判定
-      const isHeicFile =
-        url.toLowerCase().includes(".heic") ||
-        url.toLowerCase().includes(".heif");
-
-      // HEICファイルの場合は変換指示を追加
-      const convertParam = isHeicFile ? "&convert=true" : "";
-      return `/api/image-proxy?url=${encodeURIComponent(url)}${convertParam}`;
-    }
-
-    return url;
   };
 
   if (images.length === 1) {

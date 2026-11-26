@@ -1,5 +1,4 @@
 "use client";
-import { heicTo } from "heic-to";
 import { Upload } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
@@ -417,6 +416,7 @@ export default function PostUploadImage({
   // heicファイルをpngに変換する
   const convertHeicToPng = async (file: File) => {
     try {
+      const { heicTo } = await import("heic-to");
       const pngBlob = await heicTo({
         blob: file,
         type: "image/png",
