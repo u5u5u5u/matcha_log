@@ -24,6 +24,7 @@ node -e 'const fs = require("node:fs"), crypto = require("node:crypto");
 const secret = crypto.randomBytes(32).toString("hex");
 fs.writeFileSync(".dev.vars", "BETTER_AUTH_SECRET=" + secret + "\nBETTER_AUTH_URL=http://127.0.0.1:8791\nAPP_ENV=development\n", { mode: 0o600 });'
 node_modules/.bin/wrangler d1 migrations apply DB --local --persist-to "$state/storage"
+node "$root/tests/e2e/seed-gallery.mjs"
 node_modules/.bin/wrangler dev --local --ip 127.0.0.1 --port 8791 \
   --inspector-port 19291 --persist-to "$state/storage" &
 worker_pid=$!

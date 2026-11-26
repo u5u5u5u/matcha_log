@@ -48,7 +48,7 @@ test("guest entry, protected pages and empty filtered search", async ({ page }) 
   await expect(page.getByText("検索結果 0 件")).toBeVisible();
 });
 
-test("synthetic account, image post lifecycle and session revocation", async ({ page, context, browser, baseURL }) => {
+test("synthetic account, image post lifecycle and session revocation", async ({ page, context, browser, baseURL }, testInfo) => {
   const { name } = testAccounts.author;
   await signIn(page, testAccounts.author);
   const id = randomUUID();
@@ -97,6 +97,24 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     await reader.reload();
     await reader.getByRole("button", { name: "フォロー解除", exact: true }).click();
     await expect(reader.getByRole("button", { name: "フォロー", exact: true })).toBeVisible();
+
+    const galleryEdit = "/post/legacy-gallery-" + testInfo.project.name + "/edit";
+    await reader.goto(galleryEdit);
+    const previews = reader.getByAltText("preview", { exact: true });
+    await expect(previews).toHaveCount(5);
+    const urls = () => previews.evaluateAll(images => images.map(image => image.getAttribute("src")));
+    const originals = await urls();
+    await reader.getByLabel("コメント").fill("画像を保持して本文だけ変更");
+    await reader.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(reader).toHaveURL(/\/posts$/);
+    await reader.goto(galleryEdit);
+    await expect(reader.getByLabel("コメント")).toHaveValue("画像を保持して本文だけ変更");
+    await expect.poll(urls).toEqual(originals);
+    await reader.getByRole("button", { name: "画像を削除" }).nth(1).click();
+    await reader.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(reader).toHaveURL(/\/posts$/);
+    await reader.goto(galleryEdit);
+    await expect.poll(urls).toEqual(originals.filter((_, index) => index !== 1));
 
     await reader.goto(detailURL);
     await expect(reader.getByRole("link", { name: "編集", exact: true })).toHaveCount(0);
