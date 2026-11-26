@@ -4,7 +4,6 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React from "react";
 import styles from "./page.module.scss";
-import MatchLogLogo from "../../public/matcha_log_logo.svg";
 
 export default function Home() {
   const router = useRouter();
@@ -21,7 +20,9 @@ export default function Home() {
     >
       <Image
         className={styles.logo}
-        src={MatchLogLogo}
+        src="/matcha_log_logo.svg"
+        width={423}
+        height={220}
         alt="Matcha Log Logo"
         priority
       />

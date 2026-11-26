@@ -1,18 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import Script from "next/script";
 import "./globals.scss";
 import ClientProviders from "@/components/ClientProviders";
-import { Analytics } from "@vercel/analytics/next";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const analyticsToken = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
 
 export const metadata: Metadata = {
   title: "まちゃろぐ",
@@ -25,10 +17,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="ja">
+      <body className={`${GeistSans.variable} ${GeistMono.variable}`}>
         <ClientProviders>{children}</ClientProviders>
-        <Analytics />
+        {analyticsToken && (
+          <Script src="https://static.cloudflareinsights.com/beacon.min.js"
+            strategy="afterInteractive" data-cf-beacon={JSON.stringify({ token: analyticsToken })} />
+        )}
       </body>
     </html>
   );

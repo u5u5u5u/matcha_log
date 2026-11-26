@@ -1,0 +1,21 @@
+type GateEnvironment = Pick<CloudflareEnv, "APP_ENV" | "STAGING_PASSWORD">;
+
+export async function stagingGate(request: Request, env: GateEnvironment) {
+  if (env.APP_ENV === "development" || env.APP_ENV === "production") return;
+  if (env.APP_ENV !== "staging" || !env.STAGING_PASSWORD || env.STAGING_PASSWORD.length < 32) {
+    return new Response(null, { status: 503 });
+  }
+  const expected = "Basic " + btoa("staging:" + env.STAGING_PASSWORD);
+  const encoder = new TextEncoder();
+  const [left, right] = await Promise.all([expected, request.headers.get("authorization") || ""]
+    .map(value => crypto.subtle.digest("SHA-256", encoder.encode(value))));
+  const actual = new Uint8Array(right);
+  let difference = 0;
+  for (const [index, byte] of new Uint8Array(left).entries()) difference |= byte ^ actual[index];
+  if (difference !== 0) {
+    return new Response(null, { status: 401, headers: {
+      "WWW-Authenticate": 'Basic realm="Matcha Log staging", charset="UTF-8"',
+      "Cache-Control": "no-store",
+    } });
+  }
+}
