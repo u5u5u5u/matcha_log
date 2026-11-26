@@ -63,9 +63,11 @@ export async function importedMediaUrl(db: D1Database, original: string): Promis
   for (const identity of new Set([original, url.href])) {
     const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
     const digest = Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
+    const keys = ["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "avif"]
+      .map((extension) => `/media/imported/${digest}.${extension}`);
     const row = await db.prepare(
-      "SELECT url FROM media_objects WHERE url GLOB ? AND state='linked' LIMIT 1"
-    ).bind(`/media/imported/${digest}.*`).first<{ url: string }>();
+      "SELECT url FROM media_objects WHERE url IN (?, ?, ?, ?, ?, ?, ?, ?) AND state='linked' LIMIT 1"
+    ).bind(...keys).first<{ url: string }>();
     if (row && mediaKey(row.url)) return row.url;
   }
   return null;
