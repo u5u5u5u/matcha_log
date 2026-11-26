@@ -20,10 +20,21 @@ export async function writePost(
   const shopWrite = editing && (shopLat !== null || shopLng !== null)
     ? upsertShop.onConflictDoUpdate({ target: shops.id, set: { lat: shopLat ?? undefined, lng: shopLng ?? undefined } })
     : upsertShop.onConflictDoNothing({ target: shops.id });
-  const idsByUrl = new Map(previous.map(image => [image.url, image.id]));
-  // A deleted post or mismatched owner yields NULL, so the NOT NULL constraint rolls back the entire batch.
+  // Preserve the ID of each retained record, even when two imported rows refer to the same object.
+  const idsByUrl = new Map<string, string[]>();
+  for (const image of [...previous].reverse()) {
+    const ids = idsByUrl.get(image.url);
+    if (ids) ids.push(image.id);
+    else idsByUrl.set(image.url, [image.id]);
+  }
+  const attachments = urls.map(url => ({ id: idsByUrl.get(url)?.pop() ?? crypto.randomUUID(), url }));
+  // One JSON parameter keeps the bind count fixed for imported galleries. A stale
+  // owner or deleted post yields NULL and rolls back the batch via images.post_id.
   const postId = editing ? sql<string>`(select id from posts where ${owned})` : id;
-  const newImages = db.insert(images).values(urls.map(url => ({ id: idsByUrl.get(url), postId, url })));
+  const newImages = db.insert(images).select(sql`
+    select json_extract(value, '$.id'), json_extract(value, '$.url'), ${postId}
+    from json_each(${JSON.stringify(attachments)}) order by key
+  `);
   if (editing) {
     const replace = [
       db.update(posts).set(values).where(owned),

@@ -45,8 +45,6 @@ function revalidatePost(id: string) {
 async function savePost(form: FormData, editId?: string) {
   const viewer = await getCurrentUser();
   if (!viewer) return { error: "認証が必要です" };
-  const parsed = parsePost(form);
-  if (!parsed.success) return { error: "投稿内容・画像・評価を確認してください" };
 
   const db = await getDb();
   const id = editId ?? crypto.randomUUID();
@@ -59,7 +57,11 @@ async function savePost(form: FormData, editId?: string) {
   }
 
   const previous = previousImages.map(image => image.url);
-  await assertAttachableMedia(viewer.id, "post", parsed.data.urls, previous);
+  const parsed = parsePost(form, previous);
+  if (!parsed.success) return { error: "投稿内容・画像・評価を確認してください" };
+  // Already-linked images have passed storage checks; verify only newly attached objects.
+  const retained = new Set(previous);
+  await assertAttachableMedia(viewer.id, "post", parsed.data.urls.filter(url => !retained.has(url)));
   await writePost(db, viewer.id, id, parsed.data, editId !== undefined, previousImages);
   if (editId !== undefined) await releaseRemovedMedia(previous, parsed.data.urls);
   revalidatePost(id);

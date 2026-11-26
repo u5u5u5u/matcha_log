@@ -122,4 +122,31 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   const [historical] = await readPosts(db, { where: eq(posts.id, second) });
   assert.deepEqual(historical.images.slice(1), gallery);
   assert.equal(historical.images[0].url, input.urls[1]);
+  const editForm = new FormData();
+  editForm.set("title", "過去の投稿を編集");
+  for (const key of ["category", "bitterness", "richness", "sweetness"] as const) {
+    editForm.set(key, String(input[key]));
+  }
+  // Appending identical URLs below creates distinct historical records that must retain their IDs.
+  await db.insert(schema.images).values({ id: "duplicate-record", postId: second, url: gallery[5].url });
+  const [withDuplicate] = await readPosts(db, { where: eq(posts.id, second) });
+  const originalUrls = withDuplicate.images.map(image => image.url);
+  for (const url of originalUrls) editForm.append("images[]", url);
+  const parsed = parsePost(editForm, originalUrls);
+  assert.equal(parsed.success, true);
+  if (!parsed.success) throw new Error("Expected retained historical images to pass validation");
+  await writePost(db, bob, second, parsed.data, true, withDuplicate.images);
+  const [saved] = await readPosts(db, { where: eq(posts.id, second) });
+  assert.deepEqual(saved.images, withDuplicate.images);
+  assert.equal(saved.title, "過去の投稿を編集");
+  assert.equal(parsePost(editForm).success, false);
+  editForm.append("images[]", `/media/post/${bob}/${crypto.randomUUID()}.png`);
+  assert.equal(parsePost(editForm, originalUrls).success, false);
+  editForm.delete("images[]");
+  for (const url of originalUrls.slice(1)) editForm.append("images[]", url);
+  const subset = parsePost(editForm, originalUrls);
+  if (!subset.success) throw new Error("Expected removing one historical image to pass validation");
+  await writePost(db, bob, second, subset.data, true, saved.images);
+  const [reduced] = await readPosts(db, { where: eq(posts.id, second) });
+  assert.deepEqual(reduced.images, saved.images.slice(1));
 });

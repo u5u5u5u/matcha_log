@@ -22,7 +22,8 @@ export async function releaseRemovedMedia(previousUrls: string[], retainedUrls: 
   if (!removed.length) return;
   try {
     const { env } = await getCloudflareContext({ async: true });
-    await Promise.all(removed.map((url) => collectMedia(env, url, 0)));
+    // Deleting a historical gallery may queue hundreds of keys. The cron drains the rest.
+    await Promise.all(removed.slice(0, 8).map((url) => collectMedia(env, url, 0)));
   } catch {
     // The committed trigger already queued these keys for the scheduled sweep.
     console.warn("Media cleanup deferred");

@@ -17,13 +17,30 @@ const postInput = z.object({
   shopLat: coordinate(-90, 90),
   shopLng: coordinate(-180, 180),
   comment: z.string(),
-  urls: z.array(z.string().min(1)).min(1).max(3).refine(urls => new Set(urls).size === urls.length),
+  urls: z.array(z.string().min(1)).min(1),
 });
 
 export type PostInput = z.infer<typeof postInput>;
 
-export function parsePost(form: FormData) {
-  return postInput.safeParse({
+export function parsePost(form: FormData, existingUrls: string[] = []) {
+  const existingCounts = new Map<string, number>();
+  for (const url of existingUrls) existingCounts.set(url, (existingCounts.get(url) ?? 0) + 1);
+  const galleryLimit = postInput.refine(({ urls }) => {
+    // Old galleries may already contain >3 images or multiple records for one URL.
+    // Over the regular limit, only the owner's existing attachments can be retained.
+    const added = new Set<string>();
+    for (const url of urls) {
+      const remaining = existingCounts.get(url);
+      if (remaining) {
+        existingCounts.set(url, remaining - 1);
+      } else {
+        if (urls.length > 3 || added.has(url) || existingCounts.has(url)) return false;
+        added.add(url);
+      }
+    }
+    return true;
+  });
+  return galleryLimit.safeParse({
     title: form.get("title"), category: form.get("category"),
     bitterness: form.get("bitterness"), richness: form.get("richness"), sweetness: form.get("sweetness"),
     shop: form.get("shop") ?? "", shopLat: form.get("shopLat") ?? "", shopLng: form.get("shopLng") ?? "",
