@@ -112,4 +112,14 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   const all = await readPosts(db, { where: eq(posts.userId, alice) });
   assert.equal(all.length, 111);
   assert.equal(all.find(post => post.id === postId)?.images[0].url, input.urls[1]);
+  // Historical imports can exceed the new-post UI's three-image limit.
+  const gallery = Array.from({ length: 140 }, (_, i) => ({
+    id: `legacy-image-${i}`, postId: second, url: `/media/imported/${i.toString(16).padStart(64, "0")}.png`,
+  }));
+  for (let offset = 0; offset < gallery.length; offset += 25) {
+    await db.insert(schema.images).values(gallery.slice(offset, offset + 25));
+  }
+  const [historical] = await readPosts(db, { where: eq(posts.id, second) });
+  assert.deepEqual(historical.images.slice(1), gallery);
+  assert.equal(historical.images[0].url, input.urls[1]);
 });
