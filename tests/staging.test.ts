@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { privateStagingResponse, stagingGate } from "../src/lib/stagingGate";
+import { privateStagingResponse, stagingGate, stagingStaticAsset } from "../src/lib/stagingGate";
 
 test("staging blocks requests before secrets are provisioned and challenges invalid access", async () => {
   const req = new Request("https://example.test/posts");
@@ -21,4 +21,18 @@ test("authenticated staging responses keep cookies but cannot enter shared cache
   assert.match(response.headers.get("Vary") || "", /Authorization/i);
   assert.match(response.headers.get("Vary") || "", /Accept-Encoding/i);
   assert.deepEqual(response.headers.getSetCookie(), ["sample=1; HttpOnly"]);
+});
+
+test("protected assets include the logo and built chunks while app routes fall through", async () => {
+  const found = new Response("file");
+  const assets = { fetch: async () => found };
+  for (const path of ["/matcha_log_logo.svg", "/_next/static/chunks/main.js"]) {
+    assert.equal(await stagingStaticAsset(new Request("https://example.test" + path), assets), found);
+  }
+  for (const path of ["/login", "/media/imported/example.png", "/api/auth/get-session"]) {
+    assert.equal(await stagingStaticAsset(new Request("https://example.test" + path), assets), undefined);
+  }
+  assert.equal(await stagingStaticAsset(new Request("https://example.test/favicon.ico"), {
+    fetch: async () => new Response(null, { status: 404 }),
+  }), undefined);
 });

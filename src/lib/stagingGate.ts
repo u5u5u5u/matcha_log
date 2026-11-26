@@ -26,3 +26,12 @@ export function privateStagingResponse(response: Response) {
   privateResponse.headers.append("Vary", "Authorization");
   return privateResponse;
 }
+
+/** With run_worker_first, the entry point must explicitly consult ASSETS. */
+export async function stagingStaticAsset(request: Request, assets: Pick<Fetcher, "fetch">) {
+  const path = new URL(request.url).pathname;
+  if (request.method !== "GET" && request.method !== "HEAD") return;
+  if (!path.startsWith("/_next/static/") && !/^\/[^/]+\.[a-z0-9]+$/i.test(path)) return;
+  const asset = await assets.fetch(request);
+  if (asset.status !== 404) return asset;
+}
