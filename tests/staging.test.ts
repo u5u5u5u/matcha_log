@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stagingGate } from "../src/lib/stagingGate";
+import { privateStagingResponse, stagingGate } from "../src/lib/stagingGate";
 
 test("staging blocks requests before secrets are provisioned and challenges invalid access", async () => {
   const req = new Request("https://example.test/posts");
@@ -9,4 +9,16 @@ test("staging blocks requests before secrets are provisioned and challenges inva
   const env = { APP_ENV: "staging" as const, STAGING_PASSWORD: secret };
   assert.equal((await stagingGate(req, env))?.status, 401);
   assert.equal(await stagingGate(new Request(req, { headers: { authorization: "Basic " + btoa("staging:" + secret) } }), env), undefined);
+});
+
+test("authenticated staging responses keep cookies but cannot enter shared caches", () => {
+  const upstream = new Response(null, { status: 304, headers: {
+    "Cache-Control": "public, max-age=3600", Vary: "Accept-Encoding", "Set-Cookie": "sample=1; HttpOnly",
+  } });
+  const response = privateStagingResponse(upstream);
+  assert.equal(response.status, 304);
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.match(response.headers.get("Vary") || "", /Authorization/i);
+  assert.match(response.headers.get("Vary") || "", /Accept-Encoding/i);
+  assert.deepEqual(response.headers.getSetCookie(), ["sample=1; HttpOnly"]);
 });

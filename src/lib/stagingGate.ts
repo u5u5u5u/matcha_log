@@ -3,7 +3,7 @@ type GateEnvironment = Pick<CloudflareEnv, "APP_ENV" | "STAGING_PASSWORD">;
 export async function stagingGate(request: Request, env: GateEnvironment) {
   if (env.APP_ENV === "development" || env.APP_ENV === "production") return;
   if (env.APP_ENV !== "staging" || !env.STAGING_PASSWORD || env.STAGING_PASSWORD.length < 32) {
-    return new Response(null, { status: 503 });
+    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   const expected = "Basic " + btoa("staging:" + env.STAGING_PASSWORD);
   const encoder = new TextEncoder();
@@ -18,4 +18,11 @@ export async function stagingGate(request: Request, env: GateEnvironment) {
       "Cache-Control": "no-store",
     } });
   }
+}
+
+export function privateStagingResponse(response: Response) {
+  const privateResponse = new Response(response.body, response);
+  privateResponse.headers.set("Cache-Control", "private, no-store");
+  privateResponse.headers.append("Vary", "Authorization");
+  return privateResponse;
 }
