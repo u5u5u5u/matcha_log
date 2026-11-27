@@ -39,11 +39,23 @@ test("Better Auth flows with disposable local D1 and an in-memory mailbox", asyn
   const testOrigin = "https://matcha.example";
   const mailbox: string[] = [];
   const email = "auth-fixture@example.test";
+  // Keep D1 workerd traffic local while intercepting the outgoing delivery API.
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" || input instanceof URL ? new URL(input) : new URL(input.url);
+    if (url.origin !== "https://api.resend.com") return originalFetch(input, init);
+    assert.equal(url.pathname, "/emails");
+    const message = JSON.parse(String(init?.body));
+    assert.equal(message.to, email);
+    assert.equal(message.from, "noreply@example.test");
+    mailbox.push(message.text);
+    return Response.json({ id: "fixture" });
+  });
   const env: AuthEnv = {
     APP_ENV: "staging", BETTER_AUTH_URL: testOrigin,
     BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
     RESET_EMAIL_ALLOWLIST: email, EMAIL_FROM: "noreply@example.test",
-    EMAIL: { send: async message => { assert.equal(message.to, email); mailbox.push(message.text); } },
+    EMAIL_PROVIDER: "resend", RESEND_API_KEY: "fixture-only",
   };
   const request = async (path: string, body?: object, other: Record<string, string> = {}) =>
     createAuth(db, env).handler(new Request(testOrigin + "/api/auth/" + path, {

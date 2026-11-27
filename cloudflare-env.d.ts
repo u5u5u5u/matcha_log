@@ -8,6 +8,8 @@ interface CloudflareEnv {
   APP_ENV: "development" | "staging" | "production";
   BETTER_AUTH_URL: string;
   BETTER_AUTH_SECRET: string;
+  EMAIL_PROVIDER?: string;
+  RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   EMAIL?: { send(message: { from: string; to: string; subject: string; text: string }): Promise<unknown> };
   RESET_EMAIL_ALLOWLIST?: string;
