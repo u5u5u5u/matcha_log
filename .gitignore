@@ -58,3 +58,6 @@ test-results/
 *.dump
 __pycache__/
 *.pyc
+wrangler.production*.json
+wrangler.production*.json.*
+wrangler.staging.json.*

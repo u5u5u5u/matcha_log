@@ -1,39 +1,46 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { email } from "zod";
+import { accountClient, check, readLocalConfig, uuidPattern, writeConfig } from "./worker-config.mjs";
 
-// Resource names are fixed so the checked-in development bindings cannot be reused.
-const local = JSON.parse(await readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
-const { MATCHA_CF_ACCOUNT_ID: accountId, MATCHA_STAGING_D1_ID: databaseId,
-  MATCHA_STAGING_ORIGIN: origin, MATCHA_STAGING_EMAIL: emailBinding } = process.env;
-if (!/^[a-f\d]{32}$/i.test(accountId ?? "") ||
-    !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(databaseId ?? "") ||
-    databaseId === local.d1_databases[0].database_id || !origin ||
-    !/^https:\/\/matcha-log-staging\.[a-z\d-]+\.workers\.dev$/.test(origin)) {
-  throw new Error("Set MATCHA_CF_ACCOUNT_ID, MATCHA_STAGING_D1_ID and MATCHA_STAGING_ORIGIN for the isolated staging Worker.");
-}
-const stagingName = "matcha-log-staging";
-const token = process.env.CLOUDFLARE_API_TOKEN;
-if (!token) throw new Error("Set CLOUDFLARE_API_TOKEN to verify the staging resources.");
-async function requireResource(path, expectedName) {
-  const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + accountId + path,
-    { headers: { Authorization: "Bearer " + token }, redirect: "error" });
-  if (!response.ok) throw new Error("Staging resource lookup failed (" + response.status + ").");
-  const payload = await response.json();
-  if (!payload.success || payload.result?.name !== expectedName) {
-    throw new Error("Staging resource identity mismatch.");
+export async function stagingConfig(local, env, fetchApi = fetch) {
+  const { MATCHA_CF_ACCOUNT_ID: account, MATCHA_STAGING_D1_ID: databaseId, MATCHA_STAGING_ORIGIN: origin } = env;
+  const name = "matcha-log-staging";
+  const bucket = "matcha-log-media-staging";
+  check(uuidPattern.test(databaseId ?? "") && databaseId !== local.d1_databases[0].database_id &&
+    /^https:\/\/matcha-log-staging\.[a-z\d-]+\.workers\.dev$/.test(origin ?? ""),
+    "Set the dedicated MATCHA_STAGING_D1_ID and HTTPS MATCHA_STAGING_ORIGIN.");
+  check(!env.CLOUDFLARE_ACCOUNT_ID || env.CLOUDFLARE_ACCOUNT_ID === account, "Cloudflare account IDs disagree.");
+  const config = {
+    ...local, account_id: account, name, workers_dev: true, preview_urls: false,
+    assets: { ...local.assets, run_worker_first: true },
+    services: [{ binding: "WORKER_SELF_REFERENCE", service: name }],
+    d1_databases: [{ ...local.d1_databases[0], database_name: name, database_id: databaseId }],
+    r2_buckets: [{ binding: "MEDIA", bucket_name: bucket }],
+    vars: { APP_ENV: "staging", BETTER_AUTH_URL: origin },
+  };
+  if (env.MATCHA_STAGING_EMAIL === "1") {
+    const provider = env.EMAIL_PROVIDER ?? "cloudflare";
+    check(provider === "resend" || provider === "cloudflare", "Set EMAIL_PROVIDER to resend or cloudflare.");
+    const sender = env.EMAIL_FROM?.trim();
+    const recipient = env.RESET_EMAIL_ALLOWLIST?.trim();
+    const mailbox = email();
+    check(mailbox.safeParse(sender).success, "Set EMAIL_FROM to one sender address.");
+    check(mailbox.safeParse(recipient).success, "Set RESET_EMAIL_ALLOWLIST to one recipient address.");
+    config.vars.EMAIL_FROM = sender;
+    config.vars.RESET_EMAIL_ALLOWLIST = recipient;
+    if (provider === "resend") config.vars.EMAIL_PROVIDER = "resend";
+    else config.send_email = [{ name: "EMAIL", destination_address: recipient, allowed_sender_addresses: [sender] }];
   }
+  const api = accountClient(account, env.CLOUDFLARE_API_TOKEN, fetchApi);
+  const [db, media, workersDev] = await Promise.all([
+    api("/d1/database/" + databaseId), api("/r2/buckets/" + bucket), api("/workers/subdomain"),
+  ]);
+  check(db.name === name && db.uuid === databaseId && media.name === bucket &&
+    origin === "https://" + name + "." + workersDev.subdomain + ".workers.dev", "Staging resource identity mismatch.");
+  return config;
 }
-await Promise.all([
-  requireResource("/d1/database/" + databaseId, stagingName),
-  requireResource("/r2/buckets/matcha-log-media-staging", "matcha-log-media-staging"),
-]);
-const config = {
-  ...local, account_id: accountId, name: stagingName, workers_dev: true,
-  assets: { ...local.assets, run_worker_first: true },
-  services: [{ binding: "WORKER_SELF_REFERENCE", service: stagingName }],
-  d1_databases: [{ ...local.d1_databases[0], database_name: stagingName, database_id: databaseId }],
-  r2_buckets: [{ binding: "MEDIA", bucket_name: "matcha-log-media-staging" }],
-  vars: { APP_ENV: "staging", BETTER_AUTH_URL: origin },
-};
-if (emailBinding === "1") config.send_email = [{ name: "EMAIL" }];
-await writeFile(new URL("../wrangler.staging.json", import.meta.url), JSON.stringify(config, null, 2) + "\n", { mode: 0o600 });
-console.log("Created wrangler.staging.json for the isolated staging Worker.");
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await writeConfig("wrangler.staging.json", await stagingConfig(await readLocalConfig(), process.env));
+  console.log("Created wrangler.staging.json for the isolated staging Worker.");
+}
