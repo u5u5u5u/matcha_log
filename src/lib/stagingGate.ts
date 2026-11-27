@@ -2,10 +2,20 @@ type GateEnvironment = Pick<CloudflareEnv, "APP_ENV" | "STAGING_PASSWORD">;
 
 export async function stagingGate(request: Request, env: GateEnvironment) {
   if (env.APP_ENV === "development" || env.APP_ENV === "production") return;
-  if (env.APP_ENV !== "staging" || !env.STAGING_PASSWORD || env.STAGING_PASSWORD.length < 32) {
+  if (env.APP_ENV !== "staging") return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+  return basicGate(request, "staging", env.STAGING_PASSWORD, "Matcha Log staging");
+}
+
+export async function basicGate(request: Request, username: string, password: string | undefined, realm: string) {
+  if (!password || password.length < 32) {
     return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
-  const expected = "Basic " + btoa("staging:" + env.STAGING_PASSWORD);
+  let expected: string;
+  try {
+    expected = "Basic " + btoa(username + ":" + password);
+  } catch {
+    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
   const encoder = new TextEncoder();
   const [left, right] = await Promise.all([expected, request.headers.get("authorization") || ""]
     .map(value => crypto.subtle.digest("SHA-256", encoder.encode(value))));
@@ -14,7 +24,7 @@ export async function stagingGate(request: Request, env: GateEnvironment) {
   for (const [index, byte] of new Uint8Array(left).entries()) difference |= byte ^ actual[index];
   if (difference !== 0) {
     return new Response(null, { status: 401, headers: {
-      "WWW-Authenticate": 'Basic realm="Matcha Log staging", charset="UTF-8"',
+      "WWW-Authenticate": `Basic realm="${realm}", charset="UTF-8"`,
       "Cache-Control": "no-store",
     } });
   }

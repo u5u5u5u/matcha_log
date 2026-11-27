@@ -14,6 +14,8 @@ interface CloudflareEnv {
   EMAIL?: { send(message: { from: string; to: string; subject: string; text: string }): Promise<unknown> };
   RESET_EMAIL_ALLOWLIST?: string;
   STAGING_PASSWORD?: string;
+  CUTOVER_STATE?: "verify" | "live";
+  VERIFY_PASSWORD?: string;
 }
 
 declare module "*/.open-next/worker.js" {
