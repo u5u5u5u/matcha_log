@@ -66,11 +66,15 @@ class CliSession:
     def request(self, path, method):
         args = [self.executable, 'api', path, '--method', method, '--scope', TEAM_SLUG,
                 '--global-config', str(self.config), '--non-interactive']
+        if method == 'POST':
+            # Pause/unpause return no data needed by the release. In silent mode
+            # Vercel CLI reports API success or failure via its exit status.
+            args.append('--silent')
         try:
             result = subprocess.run(args, cwd=Path.home(), env={**_cli_env(), 'CI': '1'},
                                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                     check=True, timeout=45)
-            return json.loads(result.stdout)
+            return {} if method == 'POST' else json.loads(result.stdout)
         except (OSError, subprocess.SubprocessError, ValueError):
             raise CliRequestFailed('Vercel CLI API call failed. Confirm vercel whoami and support for vercel api.') from None
 
@@ -158,7 +162,9 @@ def _api(path, token, method='GET'):
                   headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/json'})
     try:
         with build_opener(NoRedirects()).open(req, timeout=20) as response:
-            return json.load(response)
+            require(200 <= response.status < 300, f'Vercel API returned HTTP {response.status}.')
+            body = response.read()
+            return {} if method == 'POST' and not body.strip() else json.loads(body)
     except (OSError, ValueError) as error:
         raise Problem(f'Vercel API request failed (HTTP {getattr(error, "code", "unavailable")}).') from None
 

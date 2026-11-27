@@ -1,8 +1,9 @@
 import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from common import Problem
 import cutover_vercel as cv
@@ -71,6 +72,30 @@ class CliTests(unittest.TestCase):
                 with self.assertRaises(cv.CliRequestFailed) as caught:
                     cv._api('/v9/projects/' + cv.PROJECT, session)
                 self.assertNotIn('synthetic-private-message', str(caught.exception))
+
+    def test_empty_mutation_responses_use_http_or_cli_success_and_require_json_for_reads(self):
+        session = cv.CliSession('synthetic', Path('/synthetic'))
+        with patch.object(cv.subprocess, 'run') as run:
+            run.return_value.stdout = b''
+            self.assertEqual(session.request('/synthetic', 'POST'), {})
+            self.assertIn('--silent', run.call_args.args[0])
+            self.assertTrue(run.call_args.kwargs['check'])
+            with self.assertRaises(cv.CliRequestFailed):
+                session.request('/synthetic', 'GET')
+            run.side_effect = subprocess.CalledProcessError(1, 'synthetic')
+            with self.assertRaises(cv.CliRequestFailed):
+                session.request('/synthetic', 'POST')
+        response = MagicMock()
+        response.status = 204
+        response.read.return_value = b''
+        with patch.object(cv, 'build_opener') as opener:
+            opener.return_value.open.return_value.__enter__.return_value = response
+            self.assertEqual(cv._api('/synthetic', 'token', 'POST'), {})
+            with self.assertRaises(Problem):
+                cv._api('/synthetic', 'token', 'GET')
+            response.status = 503
+            with self.assertRaisesRegex(Problem, 'HTTP 503'):
+                cv._api('/synthetic', 'token', 'POST')
 
     def test_missing_cli_uses_isolated_pinned_install_and_official_login_without_extra_prompt(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(cv.sys.stdin, 'isatty', return_value=True):
