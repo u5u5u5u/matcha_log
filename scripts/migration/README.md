@@ -8,7 +8,7 @@ Python 3.10 以上、SQLite JSON/RETURNING 対応版、Node.js と `@vercel/blob
 
 ```bash
 python -m pip install -r scripts/migration/requirements.txt
-python scripts/migration/test_migration.py -v
+python -m unittest discover -s scripts/migration -p 'test_*.py'
 ```
 
 バックアップ用ディレクトリは個人所有・権限 0700 で、Git 管理外の暗号化ディスクに作成する。鍵は秘密管理ツールで生成したランダムな32バイトを標準 Base64 で格納し、バックアップとは別に保管する。実値は引数、シェル履歴、チャットへ貼り付けない。コマンドの `$MATCHA_VAULT` と `$MATCHA_LOCAL_STAGE` は別々の専用ディレクトリのパスを表す。
@@ -59,5 +59,21 @@ python scripts/migration/migrate.py verify --vault "$MATCHA_VAULT" --remote-stag
 - Prisma の元 ID を auth_user.id、auth_account.user_id と credential の account_id に使用する。元プロフィールには元のメール表記を残し、認証用メールは小文字化する。メール変更や本人確認状態を推測しない。NextAuth Credentials では確認済み属性がないので `email_verified=0`。対応形式の bcrypt だけを持ち込み、その他は `password=NULL` として本人主導の再設定を待つ。メールは送らない。
 - Supabase では auth.users、identities、mfa_factors とプロフィールを突き合わせる。プロフィールだけでメールを変更済みの場合は、ID で紐付けて元の認証メールとプロフィールのメールを別々に保持し、相違件数を報告する。不一致の ID、重複認証メール、未確認・制限付きアカウント、MFA・メール以外の認証はレビューが必要。自動で有効化しない。
 - 同時書き込み中の DB とストレージに共通のトランザクションは存在しない。照合結果は確定したスナップショットの時点に限る。本番直前は承認されたメンテナンス中に最終スナップショットを採り、別の空の移行先に最終全件を構築する。これにより削除を含む差分も反映できる。時間・容量が足りなければ、差分ログ方式を事前に別途検証する。
-- この CLI では本番への書き込み・DNS変更・ソースデータや一時コピーの削除を行わない。新環境で書き込みを受ける前は、切り替えを取り消して旧環境で再開できる。新環境に書き込みが発生した後は、差分を保全し、承認された逆移行の検証が必要。
+- 本番へのコピーは専用の本番モードで実行する。新環境で書き込みを受ける前は、切り替えを取り消して旧環境で再開できる。新環境に書き込みが発生した後は、差分を保全し、承認された逆移行の検証が必要。
 - 収集と比較では全行および各画像1ファイルがメモリに収まる必要がある。バックアップディレクトリ内の一時ファイルも暗号文。実際のプライベートデータやハッシュ、鍵を Git・ログ・CI に置かない。
+
+## 本番の取り込み
+
+Mac での切り替えには [本番手順](../../docs/production-cutover.md) を使う。元の書き込みを停止して最終スナップショットを確定したあと、オペレーターが以下のコマンドを呼び出す。
+
+```bash
+python scripts/migration/migrate.py preflight --remote-production --vault "$MATCHA_VAULT"
+python scripts/migration/migrate.py apply --remote-production --vault "$MATCHA_VAULT"
+python scripts/migration/migrate.py verify --remote-production --vault "$MATCHA_VAULT"
+python scripts/migration/migrate.py seal --remote-production --vault "$MATCHA_VAULT"
+```
+
+- `MATCHA_PRODUCTION_ACCOUNT_ID`、`MATCHA_PRODUCTION_D1_ID`、`MATCHA_PRODUCTION_D1_TOKEN` で D1 の名前・固定 UUID、検証用 Worker のバインディング、R2 の公開設定を照合する。
+- `MATCHA_PRODUCTION_R2_TOKEN` には `matcha-log-media-production` に限定した Object Read & Write トークンを指定する。自己照合で ID を取得できない場合は、同じ発行画面の Access Key ID を `MATCHA_PRODUCTION_R2_ACCESS_KEY_ID` に指定する。対応する S3 キーペアを使う場合は `MATCHA_PRODUCTION_R2_SECRET_ACCESS_KEY` と Access Key ID を指定する。
+- 初回は空の専用 D1 と R2 を同じバックアップに関連付けてからコピーする。中断後は同じ Mac の同じバックアップと暗号鍵を使って再実行する。バックアップには各コマンドの暗号化済み照合結果を保存する。
+- `seal` が全データ、メディア、認証の一時状態を再照合してから D1 に公開可能な状態を記録する。以降は移行コマンドから過去の行を再投入できない。公開設定はオペレーターが別に切り替える。

@@ -144,6 +144,8 @@ def export(vault, variant, with_blob):
             require(snap.get(section) == after.get(section), f'{section} changed during backup; take a fresh snapshot')
         require(objects == inventory(after, with_blob), 'storage inventory changed during backup')
     snap.update({'host': expected_host, 'objects': manifest, 'blob_inventory': with_blob, 'format': 1})
+    if with_blob:
+        snap['blob_host'] = secret('MATCHA_BLOB_HOST').lower()
     vault.write_json('manifest.enc', snap)
     require(encode(vault.read_json('manifest.enc')) == encode(snap), 'encrypted manifest read-back failed')
     return {'source': variant, 'tables': {t: len(r) for t, r in snap['tables'].items()}, 'objects': len(manifest)}
