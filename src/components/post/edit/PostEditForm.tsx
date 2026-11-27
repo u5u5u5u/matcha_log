@@ -64,13 +64,13 @@ export default function PostEditForm({ postId, initialPost }: Props) {
     >,
   ) => {
     const { name, value, type } = e.target;
-    setForm({ ...form, [name]: type === "number" ? Number(value) : value });
+    setForm(previous => ({ ...previous, [name]: type === "number" ? Number(value) : value }));
   };
 
   const handleImageUpload = (files: File[], urls: string[]) => {
     setImageFiles(files);
     setImageUrls(urls);
-    setForm({ ...form, images: urls });
+    setForm(previous => ({ ...previous, images: urls }));
   };
 
   const handleRatingChange = (
@@ -80,13 +80,21 @@ export default function PostEditForm({ postId, initialPost }: Props) {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
     try {
-      schema.parse(form);
+      const fields = new FormData(e.currentTarget);
+      const submitted = schema.parse({
+        ...form,
+        title: fields.get("title"),
+        comment: fields.get("comment"),
+        shop: fields.get("shop"),
+        shopLat: fields.get("shopLat"),
+        shopLng: fields.get("shopLng"),
+      });
 
       // 新しい画像ファイルがある場合は先にアップロード
       let finalImageUrls: string[] = [];
@@ -119,15 +127,15 @@ export default function PostEditForm({ postId, initialPost }: Props) {
 
       // APIにPOSTリクエスト
       const fd = new FormData();
-      fd.append("title", form.title);
-      fd.append("category", form.category);
-      fd.append("bitterness", String(form.bitterness));
-      fd.append("richness", String(form.richness));
-      fd.append("sweetness", String(form.sweetness));
-      fd.append("comment", form.comment || "");
-      fd.append("shop", form.shop || "");
-      fd.append("shopLat", form.shopLat || "");
-      fd.append("shopLng", form.shopLng || "");
+      fd.append("title", submitted.title);
+      fd.append("category", submitted.category);
+      fd.append("bitterness", String(submitted.bitterness));
+      fd.append("richness", String(submitted.richness));
+      fd.append("sweetness", String(submitted.sweetness));
+      fd.append("comment", submitted.comment || "");
+      fd.append("shop", submitted.shop || "");
+      fd.append("shopLat", submitted.shopLat || "");
+      fd.append("shopLng", submitted.shopLng || "");
 
       // 最終的な画像URLを追加
       finalImageUrls.forEach((url) => {
@@ -161,7 +169,7 @@ export default function PostEditForm({ postId, initialPost }: Props) {
 
       <CategoryField
         value={form.category}
-        onChange={(category) => setForm({ ...form, category })}
+        onChange={(category) => setForm(previous => ({ ...previous, category }))}
       />
 
       <ShopField value={form.shop || ""} onChange={handleChange} />

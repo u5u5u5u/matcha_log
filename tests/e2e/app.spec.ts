@@ -90,7 +90,8 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   try {
     const reader = await readerContext.newPage();
     await signIn(reader, testAccounts.reader);
-    const authorLink = reader.getByRole("link", { name: new RegExp(name) });
+    const authorLink = reader.getByRole("article", { name: title, exact: true })
+      .getByRole("link", { name: new RegExp(name) });
     await authorLink.click();
     await reader.getByRole("button", { name: "フォロー", exact: true }).click();
     await expect(reader.getByRole("button", { name: "フォロー解除", exact: true })).toBeVisible();
@@ -131,8 +132,9 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page).toHaveURL(/\/posts$/);
   await expect(page.getByText(title + "-更新", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "メニューを開く" }).click();
-  await page.getByRole("button", { name: "削除", exact: true }).click();
+  const editedCard = page.getByRole("article", { name: title + "-更新", exact: true });
+  await editedCard.getByRole("button", { name: "メニューを開く" }).click();
+  await editedCard.getByRole("button", { name: "削除", exact: true }).click();
   await expect(page.getByText("この投稿を削除しますか？")).toBeVisible();
   await page.getByRole("button", { name: "削除", exact: true }).click();
   await expect(page.getByText(title + "-更新", { exact: true })).toHaveCount(0);

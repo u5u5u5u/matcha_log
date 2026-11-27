@@ -24,7 +24,7 @@ const scoreStyle = (score: number): CSSProperties =>
 const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
   return (
     <>
-      <div className={styles.postCard}>
+      <article aria-label={post.title} className={styles.postCard}>
         <div className={styles.cardHeader}>
           {post.user && (
             <>
@@ -100,7 +100,7 @@ const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
           </div>
           {post.comment && <Comment comment={post.comment} />}
         </div>
-      </div>
+      </article>
     </>
   );
 };
