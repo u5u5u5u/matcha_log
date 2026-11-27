@@ -21,9 +21,9 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(cv.credentials('file-fixture'), 'file-fixture')
                 self.assertEqual(cv.credentials(), 'env-fixture')
 
-    def test_readiness_without_protection_and_identity_errors_do_not_start_login(self):
+    def test_already_paused_or_authenticated_and_identity_errors_do_not_start_login(self):
         for auth in (None, 'fixture'):
-            with patch.object(cv, 'check_ready'), patch.object(cv, '_device_login') as login:
+            with patch.object(cv, 'check_ready', return_value=True), patch.object(cv, '_device_login') as login:
                 self.assertIs(cv.ensure_cli_login(auth), auth)
                 login.assert_not_called()
         with patch.object(cv, 'check_ready', side_effect=Problem('incorrect project')), patch.object(cv, '_device_login') as login:
@@ -129,6 +129,47 @@ class FreezeTests(unittest.TestCase):
             self.probe.return_value = reply
             with self.assertRaises(Problem):
                 cv.check_frozen(after_route=True)
+
+    def test_live_public_source_acquires_session_before_pause(self):
+        self.probe.return_value = HEALTHY
+        with patch.object(cv, '_device_login', return_value='fresh-fixture') as login:
+            self.assertEqual(cv.ensure_cli_login(None), 'fresh-fixture')
+        login.assert_called_once_with()
+        self.assertFalse(self.writes())
+        self.assertTrue(self.api.called)
+
+    def test_resume_with_masked_alias_obtains_session_and_never_contacts_public_worker(self):
+        def reply(host, via_origin=False):
+            if host == cv.HOST and not via_origin:
+                self.fail('contacted public Worker while verifying legacy freeze')
+            return SSO if host == cv.IMMUTABLE else PAUSED
+        self.probe.side_effect = reply
+        with patch.object(cv, '_device_login', return_value='fresh-fixture') as login:
+            self.assertEqual(cv.ensure_cli_login(None, after_route=True), 'fresh-fixture')
+        login.assert_called_once_with()
+        self.assertFalse(self.writes())
+
+    def test_resume_renews_expired_cli_then_rechecks_the_origin(self):
+        expired = cv.CliSession('fake-vercel', Path('/synthetic'))
+        def api(path, token, method='GET'):
+            if token == expired:
+                raise cv.CliRequestFailed('expired')
+            return self.api_result(path, token, method)
+        self.api.side_effect = api
+        with patch.object(cv.subprocess, 'run') as whoami, patch.object(cv, '_device_login', return_value='renewed') as login:
+            whoami.return_value.returncode = 1
+            self.assertEqual(cv.ensure_cli_login(expired, after_route=True), 'renewed')
+        login.assert_called_once_with()
+        self.assertTrue(all(c.kwargs.get('via_origin') for c in self.probe.call_args_list if c.args[0] == cv.HOST))
+        self.assertFalse(self.writes())
+
+    def test_resume_without_evidence_of_real_pause_does_not_login_or_pause(self):
+        self.probe.return_value = HEALTHY
+        with patch.object(cv, '_device_login') as login:
+            with self.assertRaisesRegex(Problem, 'has not confirmed'):
+                cv.ensure_cli_login(None, after_route=True)
+            login.assert_not_called()
+        self.assertFalse(self.api.called)
 
     def test_public_writable_or_external_redirect_fails_even_with_session(self):
         for unsafe in (HEALTHY, (307, {'x-vercel-id': 'edge', 'location': 'https://example.invalid/'}, b'')):

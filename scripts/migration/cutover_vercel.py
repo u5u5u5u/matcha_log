@@ -122,10 +122,18 @@ def _device_login():
     return CliSession(executable, config)
 
 
-def ensure_cli_login(current_auth):
-    """Acquire a CLI session only when protection masks public proof, then recheck pinning."""
+def ensure_cli_login(current_auth, *, after_route=False):
+    """Use the release phase's evidence both before and after obtaining a new session."""
+    def validate(auth):
+        if after_route:
+            check_frozen(after_route=True, token=auth)
+            return
+        origin_paused = check_ready(auth)
+        if not auth and not origin_paused:
+            raise LoginRequired('A source-team session is required to pause the live origin.')
+
     try:
-        check_ready(current_auth)
+        validate(current_auth)
         return current_auth
     except LoginRequired:
         pass
@@ -138,7 +146,7 @@ def ensure_cli_login(current_auth):
         if identity.returncode == 0:
             raise  # Valid login, but API permission or project resolution failed.
     session = _device_login()
-    check_ready(session)
+    validate(session)
     return session
 
 
@@ -207,11 +215,15 @@ def _protected(status, headers):
 
 
 def check_ready(token=None):
+    """Verify pre-route reachability and report whether the direct source is already paused."""
+    origin_paused = False
     if token:
         _identity(token)
     checks = [(HOST, True)] + [(host, False) for host in (IMMUTABLE, *ALIASES)]
     for host, direct in checks:
         reply = _probe(host, via_origin=direct)
+        if direct:
+            origin_paused = _paused(reply)
         status, headers, _ = reply
         require(headers.get('x-vercel-id'), f'Vercel did not identify its response at {host}.')
         if host == FORWARD and _redirects_to_canonical(status, headers):
@@ -221,6 +233,7 @@ def check_ready(token=None):
                 raise LoginRequired(f'Vercel Authentication masks {host}. Use the release run for device login.')
             continue
         require(200 <= status < 300 or _paused(reply), f'Unexpected HTTP {status} from Vercel at {host}.')
+    return origin_paused
 
 
 def check_frozen(after_route=False, token=None):
@@ -241,7 +254,9 @@ def check_frozen(after_route=False, token=None):
             # Access protection may be evaluated before the deployment's pause.
             # Fresh authenticated alias mappings plus that deployment's confirmed
             # pause at the origin are both necessary to accept this barrier here.
-            if token and _protected(status, headers):
+            if _protected(status, headers):
+                if not token:
+                    raise LoginRequired(f'Vercel Authentication masks the paused deployment at {host}.')
                 continue
         raise Problem(f'Legacy source freeze unproven for {host} (HTTP {status}).')
 
