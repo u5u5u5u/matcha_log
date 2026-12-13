@@ -5,7 +5,10 @@ import { accountClient, check, readLocalConfig, uuidPattern, writeConfig } from 
 export async function stagingConfig(local, env, fetchApi = fetch) {
   const { MATCHA_CF_ACCOUNT_ID: account, MATCHA_STAGING_D1_ID: databaseId, MATCHA_STAGING_ORIGIN: origin } = env;
   const name = "matcha-log-staging";
-  const bucket = "matcha-log-media-staging";
+  const resourceSet = env.MATCHA_STAGING_RESOURCES ?? "standard";
+  check(resourceSet === "standard" || resourceSet === "workshop", "Unknown MATCHA_STAGING_RESOURCES.");
+  const database = resourceSet === "workshop" ? "matcha-log-workshop-staging" : name;
+  const bucket = resourceSet === "workshop" ? "matcha-log-workshop-media-staging" : "matcha-log-media-staging";
   check(uuidPattern.test(databaseId ?? "") && databaseId !== local.d1_databases[0].database_id &&
     /^https:\/\/matcha-log-staging\.[a-z\d-]+\.workers\.dev$/.test(origin ?? ""),
     "Set the dedicated MATCHA_STAGING_D1_ID and HTTPS MATCHA_STAGING_ORIGIN.");
@@ -14,7 +17,7 @@ export async function stagingConfig(local, env, fetchApi = fetch) {
     ...local, account_id: account, name, workers_dev: true, preview_urls: false,
     assets: { ...local.assets, run_worker_first: true },
     services: [{ binding: "WORKER_SELF_REFERENCE", service: name }],
-    d1_databases: [{ ...local.d1_databases[0], database_name: name, database_id: databaseId }],
+    d1_databases: [{ ...local.d1_databases[0], database_name: database, database_id: databaseId }],
     r2_buckets: [{ binding: "MEDIA", bucket_name: bucket }],
     vars: { APP_ENV: "staging", BETTER_AUTH_URL: origin },
   };
@@ -35,7 +38,7 @@ export async function stagingConfig(local, env, fetchApi = fetch) {
   const [db, media, workersDev] = await Promise.all([
     api("/d1/database/" + databaseId), api("/r2/buckets/" + bucket), api("/workers/subdomain"),
   ]);
-  check(db.name === name && db.uuid === databaseId && media.name === bucket &&
+  check(db.name === database && db.uuid === databaseId && media.name === bucket &&
     origin === "https://" + name + "." + workersDev.subdomain + ".workers.dev", "Staging resource identity mismatch.");
   return config;
 }

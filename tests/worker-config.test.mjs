@@ -19,8 +19,8 @@ function cloudflare(state = {}) {
   const calls = [];
   const prod = "matcha-log-production";
   const prodBucket = "matcha-log-media-production";
-  const staging = "matcha-log-staging";
-  const stageBucket = "matcha-log-media-staging";
+  const staging = state.workshop ? "matcha-log-workshop-staging" : "matcha-log-staging";
+  const stageBucket = state.workshop ? "matcha-log-workshop-media-staging" : "matcha-log-media-staging";
   const settings = [
     { name: "DB", type: "d1", id: productionDatabase }, { name: "MEDIA", type: "r2_bucket", bucket_name: prodBucket },
     { name: "APP_ENV", type: "plain_text", text: "production" }, { name: "CUTOVER_STATE", type: "plain_text", text: "verify" },
@@ -156,4 +156,16 @@ test("staging refuses multi-recipient/header injection and unrelated resources",
   ]) {
     await assert.rejects(stagingConfig(local, { ...stagedEnv, ...mail, ...vars }, cloudflare().fetchApi), message);
   }
+});
+
+test("staging CI is pinned to workshop storage when that resource set is selected", async () => {
+  const env = { ...stagedEnv, MATCHA_STAGING_RESOURCES: "workshop" };
+  const config = await stagingConfig(local, env, cloudflare({ workshop: true }).fetchApi);
+  assert.equal(config.name, "matcha-log-staging");
+  assert.equal(config.d1_databases[0].database_name, "matcha-log-workshop-staging");
+  assert.equal(config.r2_buckets[0].bucket_name, "matcha-log-workshop-media-staging");
+  assert.equal(config.routes, undefined);
+  await assert.rejects(stagingConfig(local, env, cloudflare().fetchApi));
+  await assert.rejects(stagingConfig(local, { ...env, MATCHA_STAGING_RESOURCES: "production" }, cloudflare().fetchApi),
+    /Unknown MATCHA_STAGING_RESOURCES/);
 });

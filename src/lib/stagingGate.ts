@@ -3,11 +3,17 @@ type GateEnvironment = Pick<CloudflareEnv, "APP_ENV" | "STAGING_PASSWORD">;
 export async function stagingGate(request: Request, env: GateEnvironment) {
   if (env.APP_ENV === "development" || env.APP_ENV === "production") return;
   if (env.APP_ENV !== "staging") return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
-  return basicGate(request, "staging", env.STAGING_PASSWORD, "Matcha Log staging");
+  return basicGate(request, "staging", env.STAGING_PASSWORD, "Matcha Log staging", 12);
 }
 
-export async function basicGate(request: Request, username: string, password: string | undefined, realm: string) {
-  if (!password || password.length < 32) {
+export async function basicGate(
+  request: Request,
+  username: string,
+  password: string | undefined,
+  realm: string,
+  minimumPasswordLength = 32,
+) {
+  if (!password || password.length < minimumPasswordLength) {
     return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   let expected: string;

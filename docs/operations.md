@@ -48,7 +48,7 @@ OpenNext は App Router、Server Actions、Route Handlers と Edge Middleware �
 | APP_ENV | development、staging、production。環境別設定から渡す |
 | BETTER_AUTH_URL | ブラウザから見たオリジン。環境別。ステージングは HTTPS |
 | BETTER_AUTH_SECRET | 環境別の認証用シークレット |
-| STAGING_PASSWORD | Basic 認証ユーザー staging のランダムなパスワード。32文字以上の ASCII。ステージング全体を保護 |
+| STAGING_PASSWORD | Basic 認証ユーザー staging のパスワード。12文字以上の ASCII。ステージング全体を保護 |
 | EMAIL / EMAIL_FROM / RESET_EMAIL_ALLOWLIST | Cloudflare メール binding、検証済み送信元、ステージングで許可するテスト宛先1件 |
 | NEXT_PUBLIC_CF_ANALYTICS_TOKEN | 任意の公開ビーコントークン。ビルド時指定。非公開ステージングは通常省略 |
 | MATCHA_CF_ACCOUNT_ID / MATCHA_STAGING_D1_ID / MATCHA_STAGING_ORIGIN | ステージング設定生成時の識別子 |
@@ -65,6 +65,23 @@ OpenNext は App Router、Server Actions、Route Handlers と Edge Middleware �
 4. `pnpm build:worker` の後、`pnpm exec wrangler deploy --dry-run --config wrangler.staging.json` で資源、サイズ、設定を確認する。ステージング公開は `pnpm exec wrangler deploy --config wrangler.staging.json`。ゲートのシークレット未設定時は 503 になる。`pnpm exec wrangler secret put NAME --config wrangler.staging.json` で表の Secrets を個別に登録する。公開用 URL・DNS・本番リソースは設定ファイルに含まない。
 5. 未認証アクセスが 401 であること、認証したブラウザだけがアプリを開けることを確認する。バックアップ、dry-run、空の隔離先への投入、verify を順に行い、完了するまでアプリからデータを書き込まない。実在ユーザーへのメールを避け、本人ログイン以外は合成アカウントで検証する。
 6. 取り込み後に認証、画像、主要画面、キャッシュ、ステージングの実測 CPU・エラー率を確認する。Cloudflare Web Analytics はサイトを追加して得た公開トークンを設定する。自動挿入との二重計測を避ける。
+
+## develop の自動デプロイ
+
+`develop` への push 後、CI の検証が通ると `staging` 環境のジョブが `matcha-log-staging` を更新する。ワークショップ専用の `matcha-log-workshop-staging` D1 と `matcha-log-workshop-media-staging` R2 を照合し、D1 のマイグレーションを適用してから Worker をデプロイする。完了時は未認証の `/posts` が Basic 認証を要求することを確認する。`develop` を選んだ手動実行でも同じ検証を通る。
+
+GitHub の `staging` 環境に次の値を登録する。デプロイ対象ブランチには `develop` を指定する。
+
+| 種類 | 名前 | 値 |
+| --- | --- | --- |
+| 変数 | `MATCHA_CF_ACCOUNT_ID` | ステージングを運用する Cloudflare アカウント ID |
+| 変数 | `MATCHA_STAGING_D1_ID` | `matcha-log-workshop-staging` の D1 ID |
+| 変数 | `MATCHA_STAGING_ORIGIN` | `https://matcha-log-staging.u5u5u5u.workers.dev` |
+| シークレット | `CLOUDFLARE_STAGING_API_TOKEN` | ステージングのリソースを照合し、D1 を更新して Worker をデプロイできるトークン |
+| 変数 | `MATCHA_STAGING_EMAIL`、`EMAIL_PROVIDER`、`EMAIL_FROM` | メール検証を使う場合の有効値 `1`、既存の配信プロバイダー、送信元 |
+| シークレット | `RESET_EMAIL_ALLOWLIST` | メール検証で送信を許可する宛先1件 |
+
+Worker の Basic 認証や Better Auth、Resend のキーは Cloudflare の Worker Secrets から使用する。
 
 ## バックアップと本番切替
 

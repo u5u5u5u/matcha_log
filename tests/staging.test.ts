@@ -5,7 +5,8 @@ import { privateStagingResponse, stagingGate, stagingStaticAsset } from "../src/
 test("staging blocks requests before secrets are provisioned and challenges invalid access", async () => {
   const req = new Request("https://example.test/posts");
   assert.equal((await stagingGate(req, { APP_ENV: "staging" }))?.status, 503);
-  const secret = crypto.randomUUID();
+  const secret = "example12345";
+  assert.equal((await stagingGate(req, { APP_ENV: "staging", STAGING_PASSWORD: secret.slice(1) }))?.status, 503);
   const env = { APP_ENV: "staging" as const, STAGING_PASSWORD: secret };
   assert.equal((await stagingGate(req, env))?.status, 401);
   assert.equal(await stagingGate(new Request(req, { headers: { authorization: "Basic " + btoa("staging:" + secret) } }), env), undefined);
