@@ -1,20 +1,20 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "../../util/input";
 import { Button } from "../../util/button";
 import Link from "next/link";
 import styles from "./index.module.scss";
 import { z } from "zod";
-import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
+import { authClient } from "@/lib/auth/client";
 
 const schema = z
   .object({
-    password: z.string().min(6, { message: "6文字以上で入力してください" }),
+    password: z.string().min(8, { message: "8文字以上で入力してください" }),
     confirmPassword: z
       .string()
-      .min(6, { message: "6文字以上で入力してください" }),
+      .min(8, { message: "8文字以上で入力してください" }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "パスワードが一致しません",
@@ -31,26 +31,19 @@ export default function ResetPasswordConfirmPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [ready, setReady] = useState(false);
-
-  const router = useRouter();
-
+  const [token, setToken] = useState<string | null>();
   useEffect(() => {
-    // SupabaseのリカバリーリンクのURLフラグメントを処理
-    const supabase = createSupabaseBrowserClient();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        setReady(true);
-      }
-    });
-    // 既にセッションがある場合も有効
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) setReady(true);
-    });
-    return () => subscription.unsubscribe();
+    const link = new URL(window.location.href);
+    const received = new URLSearchParams(link.hash.slice(1)).get("token");
+    if (received) {
+      setToken(received);
+      link.hash = "";
+      window.history.replaceState(window.history.state, "", link);
+    } else {
+      setToken(previous => previous ?? null);
+    }
   }, []);
+  const router = useRouter();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -63,15 +56,15 @@ export default function ResetPasswordConfirmPage() {
 
     const result = schema.safeParse(form);
     if (!result.success) {
-      setError(result.error.errors[0].message);
+      setError(result.error.issues[0].message);
       return;
     }
 
+    if (!token) return;
     setLoading(true);
     try {
-      const supabase = createSupabaseBrowserClient();
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: result.data.password,
+      const { error: updateError } = await authClient.resetPassword({
+        newPassword: result.data.password, token,
       });
 
       if (updateError) {
@@ -91,12 +84,13 @@ export default function ResetPasswordConfirmPage() {
     }
   };
 
-  if (!ready) {
+  if (token === undefined) return <div className={styles.container}>読み込み中...</div>;
+  if (!token) {
     return (
       <div className={styles.container}>
-        <div className={styles.title}>読み込み中...</div>
+        <div className={styles.title}>リンクが無効です</div>
         <p className={styles.description}>
-          リセットリンクを検証しています。しばらお待ちください。
+          <Link href="/reset-password">パスワード再設定をもう一度リクエストしてください。</Link>
         </p>
       </div>
     );
@@ -138,7 +132,7 @@ export default function ResetPasswordConfirmPage() {
         <Button
           className={styles.button}
           type="submit"
-          disabled={loading || !ready}
+          disabled={loading || !!success}
         >
           {loading ? "更新中..." : "パスワードを更新"}
         </Button>

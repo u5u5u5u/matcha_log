@@ -1,72 +1,19 @@
-"use client";
-import PostEditForm from "@/components/post/edit/PostEditForm";
-import type { Post } from "@/types/post";
-import { use, useEffect, useState } from "react";
-import styles from "./page.module.scss";
 import { getPostById } from "@/app/actions/posts";
+import PostEditForm from "@/components/post/edit/PostEditForm";
+import { getServerUser } from "@/lib/auth";
+import { notFound, redirect } from "next/navigation";
+import styles from "./page.module.scss";
 
-export default function PostEditPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
-
-  interface PostResponse {
-    post: Post;
-  }
-
-  const [data, setData] = useState<PostResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const result = await getPostById(id);
-        if (result.error) {
-          setError(result.error);
-        } else {
-          setData(result as PostResponse);
-        }
-      } catch {
-        setError("投稿の取得に失敗しました");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, [id]);
-
-  if (isLoading) {
-    return (
-      <div className={styles.loadingContainer}>
-        <div className={styles.loadingMessage}>読み込み中...</div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className={styles.container}>
-        <div className={styles.errorMessage}>
-          {error || "投稿が見つかりません"}
-        </div>
-      </div>
-    );
-  }
-
-  if (!data?.post) {
-    return (
-      <div className={styles.container}>
-        <div className={styles.errorMessage}>投稿が見つかりません</div>
-      </div>
-    );
-  }
+export default async function PostEditPage({ params }: { params: Promise<{ id: string }> }) {
+  const currentUser = await getServerUser();
+  if (!currentUser) redirect("/login");
+  const { id } = await params;
+  const { post } = await getPostById(id);
+  if (!post || post.userId !== currentUser.id) notFound();
 
   return (
     <div className={styles.container}>
-      <PostEditForm postId={id} initialPost={data.post} />
+      <PostEditForm postId={id} initialPost={post} />
     </div>
   );
 }

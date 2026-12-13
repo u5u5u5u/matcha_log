@@ -45,3 +45,19 @@ yarn.lock
 next-env.d.ts
 
 /src/generated/prisma
+
+# Cloudflare build, local state, credentials and generated staging configuration
+.open-next/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+wrangler.staging.json
+playwright-report/
+test-results/
+*.sqlite*
+*.dump
+__pycache__/
+*.pyc
+wrangler.production*.json
+wrangler.production*.json.*
+wrangler.staging.json.*

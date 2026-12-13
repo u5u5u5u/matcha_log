@@ -17,14 +17,16 @@ type PostDetailClientProps = {
     comment: string | null;
     images: { id: string; url: string }[];
     shop?: { name: string; lat: number | null; lng: number | null } | null;
-    user?: { name: string | null; email: string | null } | null;
+    user?: { name: string | null } | null;
   };
   likeCount: number;
+  initialLiked: boolean;
+  editable: boolean;
 };
 
 export default function PostDetailClient({
   post,
-  likeCount,
+  likeCount, initialLiked, editable,
 }: PostDetailClientProps) {
   return (
     <div style={{ maxWidth: 600, margin: "40px auto" }}>
@@ -90,25 +92,25 @@ export default function PostDetailClient({
       </div>
       <div>店舗: {post.shop?.name || "未登録"}</div>
       <div style={{ margin: "12px 0", color: "#888" }}>
-        投稿者: {post.user?.name || post.user?.email}
+        投稿者: {post.user?.name || "匿名ユーザー"}
       </div>
-      {post.shop?.lat && post.shop?.lng && (
+      {post.shop && post.shop.lat !== null && post.shop.lng !== null && (
         <MapView
           lat={post.shop.lat}
           lng={post.shop.lng}
           shop={post.shop.name}
         />
       )}
-      <div style={{ marginTop: 24 }}>
+      {editable && <div style={{ marginTop: 24 }}>
         <a
           href={`/post/${post.id}/edit`}
           style={{ color: "#1e8e3e", marginRight: 16 }}
         >
           編集
         </a>
-      </div>
+      </div>}
       <div style={{ marginTop: 16, marginBottom: 8 }}>
-        <LikeButton postId={post.id} likeCount={likeCount} />
+        <LikeButton postId={post.id} likeCount={likeCount} initialLiked={initialLiked} />
       </div>
     </div>
   );

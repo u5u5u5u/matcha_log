@@ -7,39 +7,63 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "seed": "NODE_OPTIONS='--env-file=.env' tsx scripts/seed-titles.ts",
-    "sync-titles": "NODE_OPTIONS='--env-file=.env' tsx scripts/sync-user-titles.ts",
-    "migrate-storage": "tsx scripts/migrate-blob-to-supabase-storage.ts",
-    "migrate-users": "NODE_OPTIONS='--env-file=.env' tsx scripts/migrate-users-to-auth.ts",
-    "reset-password": "tsx scripts/reset-user-password.ts"
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "build:worker": "opennextjs-cloudflare build",
+    "preview": "wrangler dev --config wrangler.jsonc --local",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "test:e2e": "playwright test",
+    "test": "node --import tsx --test tests/*.test.*",
+    "config:staging": "node scripts/configure-staging.mjs",
+    "seed": "wrangler d1 execute DB --local --file scripts/seed-titles.sql",
+    "sync-titles": "tsx scripts/sync-user-titles.ts"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.9.0",
-    "@supabase/supabase-js": "^2.98.0",
-    "@uploadthing/react": "^7.3.1",
-    "@vercel/analytics": "^1.6.1",
+    "@opennextjs/cloudflare": "1.20.19",
+    "bcryptjs": "^3.0.0",
+    "better-auth": "1.7.28",
+    "drizzle-orm": "0.45.4",
+    "geist": "^1.5.1",
     "heic-to": "^1.1.14",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.517.0",
-    "next": "15.5.9",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "next": "15.5.29",
+    "react": "~19.2.0",
+    "react-dom": "~19.2.0",
     "react-leaflet": "^5.0.0",
-    "zod": "^3.25.40"
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261125.1",
     "@eslint/eslintrc": "^3",
-    "@types/dotenv": "^6.1.1",
+    "@playwright/test": "^1.60.0",
     "@types/leaflet": "^1.9.18",
-    "@types/node": "^20",
+    "@types/node": "^22.0.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "dotenv": "^17.3.1",
+    "@vercel/blob": "2.9.0",
     "eslint": "^9",
-    "eslint-config-next": "15.5.9",
+    "eslint-config-next": "15.5.29",
+    "rclone.js": "^0.6.6",
     "sass": "^1.89.0",
-    "tsx": "^4.20.3",
-    "typescript": "^5"
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "wrangler": "4.168.0"
+  },
+  "engines": {
+    "node": "^22.13.0 || >=24.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp",
+      "workerd",
+      "better-sqlite3"
+    ],
+    "overrides": {
+      "next>postcss": "8.5.33",
+      "rclone.js>adm-zip": "0.6.1",
+      "@vercel/cli-config>zod": "4.6.7"
+    }
   }
 }

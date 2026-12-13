@@ -2,7 +2,9 @@ export const dynamic = "force-dynamic";
 
 import ProfileEditForm from "@/components/me/ProfileEditForm";
 import { getServerUser } from "@/lib/auth";
-import { supabase } from "@/lib/supabase";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import { users } from "@/lib/db/schema";
 import styles from "./page.module.scss";
 
 export default async function ProfileEditPage() {
@@ -10,11 +12,9 @@ export default async function ProfileEditPage() {
   if (!currentUser) {
     return <div>ログインしてください</div>;
   }
-  const { data: user } = await supabase
-    .from("users")
-    .select("name, email, icon_url")
-    .eq("id", currentUser.id)
-    .single();
+  const db = await getDb();
+  const [user] = await db.select({ name: users.name, email: users.email, iconUrl: users.iconUrl })
+    .from(users).where(eq(users.id, currentUser.id));
   if (!user) {
     return <div>ユーザーが見つかりません</div>;
   }
@@ -22,8 +22,8 @@ export default async function ProfileEditPage() {
     <div className={styles.container}>
       <ProfileEditForm
         initialName={user.name || ""}
-        initialEmail={currentUser.email ?? ""}
-        initialIconUrl={user.icon_url || ""}
+        initialEmail={user.email}
+        initialIconUrl={user.iconUrl || ""}
       />
     </div>
   );

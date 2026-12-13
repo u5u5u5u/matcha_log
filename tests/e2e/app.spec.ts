@@ -1,0 +1,151 @@
+import { randomUUID } from "node:crypto";
+import { expect, test as base } from "@playwright/test";
+import { signIn, testAccounts } from "./accounts";
+
+// Report the failing path/status without recording cookies, credentials or query strings.
+const test = base.extend<{ watchClient: void }>({
+  watchClient: [async ({ page, baseURL }, use) => {
+    const errors: string[] = [];
+    const origin = new URL(baseURL!).origin;
+    page.on("pageerror", error => errors.push("Uncaught " + error.name));
+    page.on("response", response => {
+      const url = new URL(response.url());
+      if (url.origin === origin && response.status() >= 500) {
+        errors.push(response.status() + " " + url.pathname);
+      }
+    });
+    page.on("requestfailed", request => {
+      const url = new URL(request.url());
+      if (url.origin === origin && request.failure()?.errorText !== "net::ERR_ABORTED") {
+        errors.push("Request failed " + url.pathname);
+      }
+    });
+    page.on("console", entry => {
+      if (entry.type() === "error") errors.push("Browser console error");
+    });
+    await use();
+    expect(errors).toEqual([]);
+  }, { auto: true }],
+});
+
+test("guest entry, protected pages and empty filtered search", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "投稿一覧へ" }).press("Enter");
+  await expect(page).toHaveURL(/\/posts$/);
+  for (const path of ["/me", "/me/edit", "/post/new", "/post/test-only/edit"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
+    await expect(page.getByLabel("パスワード", { exact: true })).toBeVisible();
+  }
+  await page.getByRole("link", { name: "パスワードをお忘れですか？" }).click();
+  await expect(page.getByRole("button", { name: "リセットメールを送信" })).toBeVisible();
+  await page.goto("/search");
+  await page.locator('input[name="q"]').fill("存在しない投稿-" + randomUUID());
+  await page.getByText("詳細フィルター", { exact: true }).click();
+  await page.getByLabel("カテゴリ").selectOption("DRINK");
+  await page.locator("details").getByRole("button", { name: "検索する" }).click();
+  await expect(page.getByText("該当する投稿がありません。")).toBeVisible();
+  await expect(page.getByText("検索結果 0 件")).toBeVisible();
+});
+
+test("synthetic account, image post lifecycle and session revocation", async ({ page, context, browser, baseURL }, testInfo) => {
+  const { name } = testAccounts.author;
+  await signIn(page, testAccounts.author);
+  const id = randomUUID();
+  const title = "抹茶ラテ-" + id;
+  const shop = "テスト茶房-" + id.slice(0, 6);
+  await page.goto("/me");
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  const previousCookies = await context.cookies();
+
+  await page.goto("/post/new");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "matcha.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGN0SFBiwAaYsIoOWgkAnTIA0mW3x+0AAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
+  await page.getByLabel("タイトル").fill(title);
+  await page.getByRole("button", { name: "ドリンク", exact: true }).click();
+  await page.getByLabel("店舗名").fill(shop);
+  await page.getByRole("button", { name: "濃さ 5 / 5" }).click();
+  await page.getByLabel("コメント").fill("ローカル画像の検証");
+  await page.getByRole("button", { name: "投稿する" }).click();
+  await expect(page).toHaveURL(/\/posts$/);
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
+
+  const params = new URLSearchParams({ q: title, cat: "DRINK", shop, rMin: "5", rMax: "5" });
+  await page.goto("/search?" + params);
+  await expect(page.getByText("検索結果 1 件")).toBeVisible();
+  await page.getByRole("link", { name: title, exact: true }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByText("濃さ: 5 / 苦さ: 3 / 甘さ: 3")).toBeVisible();
+  await expect.poll(() => page.getByAltText("thumb").evaluate(
+    image => (image as HTMLImageElement).naturalWidth,
+  )).toBeGreaterThan(0);
+  const detailURL = page.url();
+  const readerContext = await browser.newContext({ baseURL });
+  try {
+    const reader = await readerContext.newPage();
+    await signIn(reader, testAccounts.reader);
+    const authorLink = reader.getByRole("article", { name: title, exact: true })
+      .getByRole("link", { name: new RegExp(name) });
+    await authorLink.click();
+    await reader.getByRole("button", { name: "フォロー", exact: true }).click();
+    await expect(reader.getByRole("button", { name: "フォロー解除", exact: true })).toBeVisible();
+    await reader.reload();
+    await reader.getByRole("button", { name: "フォロー解除", exact: true }).click();
+    await expect(reader.getByRole("button", { name: "フォロー", exact: true })).toBeVisible();
+
+    const galleryEdit = "/post/legacy-gallery-" + testInfo.project.name + "/edit";
+    await reader.goto(galleryEdit);
+    const previews = reader.getByAltText("preview", { exact: true });
+    await expect(previews).toHaveCount(5);
+    const urls = () => previews.evaluateAll(images => images.map(image => image.getAttribute("src")));
+    const originals = await urls();
+    await reader.getByLabel("コメント").fill("画像を保持して本文だけ変更");
+    await reader.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(reader).toHaveURL(/\/posts$/);
+    await reader.goto(galleryEdit);
+    await expect(reader.getByLabel("コメント")).toHaveValue("画像を保持して本文だけ変更");
+    await expect.poll(urls).toEqual(originals);
+    await reader.getByRole("button", { name: "画像を削除" }).nth(1).click();
+    await reader.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(reader).toHaveURL(/\/posts$/);
+    await reader.goto(galleryEdit);
+    await expect.poll(urls).toEqual(originals.filter((_, index) => index !== 1));
+
+    await reader.goto(detailURL);
+    await expect(reader.getByRole("link", { name: "編集", exact: true })).toHaveCount(0);
+    await reader.getByRole("button", { name: "♡ 0" }).click();
+    await expect(reader.getByRole("button", { name: "♥ 1" })).toBeVisible();
+    await reader.reload();
+    await reader.getByRole("button", { name: "♥ 1" }).click();
+    await expect(reader.getByRole("button", { name: "♡ 0" })).toBeVisible();
+  } finally {
+    await readerContext.close();
+  }
+  await page.getByRole("link", { name: "編集", exact: true }).click();
+  await page.getByLabel("タイトル").fill(title + "-更新");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page).toHaveURL(/\/posts$/);
+  await expect(page.getByText(title + "-更新", { exact: true })).toBeVisible();
+  const editedCard = page.getByRole("article", { name: title + "-更新", exact: true });
+  await editedCard.getByRole("button", { name: "メニューを開く" }).click();
+  await editedCard.getByRole("button", { name: "削除", exact: true }).click();
+  await expect(page.getByText("この投稿を削除しますか？")).toBeVisible();
+  await page.getByRole("button", { name: "削除", exact: true }).click();
+  await expect(page.getByText(title + "-更新", { exact: true })).toHaveCount(0);
+  const deleted = await context.request.get(detailURL);
+  expect(deleted.status()).toBe(404);
+
+  await page.goto("/posts");
+  await page.locator("header button").filter({ has: page.locator("svg.lucide-log-out") }).click();
+  await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await context.addCookies(previousCookies);
+  await page.goto("/me");
+  await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
+});

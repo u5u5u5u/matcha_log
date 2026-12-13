@@ -5,11 +5,13 @@ import { likePost, unlikePost } from "@/app/actions/posts";
 export default function LikeButton({
   postId,
   likeCount: initialLikeCount,
+  initialLiked,
 }: {
+  initialLiked: boolean;
   postId: string;
   likeCount: number;
 }) {
-  const [liked, setLiked] = useState(false);
+  const [liked, setLiked] = useState(initialLiked);
   const [likeCount, setLikeCount] = useState(initialLikeCount);
   const [loading, setLoading] = useState(false);
 
@@ -17,9 +19,9 @@ export default function LikeButton({
     if (loading) return;
     setLoading(true);
     const result = liked ? await unlikePost(postId) : await likePost(postId);
-    if (result.ok) {
+    if (result.ok && result.likeCount !== undefined) {
       setLiked(!liked);
-      setLikeCount((c) => c + (liked ? -1 : 1));
+      setLikeCount(result.likeCount);
     }
     setLoading(false);
   }

@@ -1,44 +1,82 @@
 name: CI
-
 on:
   push:
-    branches:
-      - main
-      - develop
+    branches: [main, develop]
   pull_request:
-    branches:
-      - main
-      - develop
-
+    branches: [main, develop]
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  ci:
-    name: Lint & Build
+  validate:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
         with:
           version: 10.26.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build:worker
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r scripts/migration/requirements.txt
+      - run: python -m unittest discover -s scripts/migration
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Build
-        run: pnpm build
+  deploy-staging:
+    if: github.ref == 'refs/heads/develop' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: validate
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.MATCHA_STAGING_ORIGIN }}
+    concurrency:
+      group: matcha-log-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:worker
+      - name: Migrate and deploy workshop staging
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN }}
+          MATCHA_CF_ACCOUNT_ID: ${{ vars.MATCHA_CF_ACCOUNT_ID }}
+          MATCHA_STAGING_D1_ID: ${{ vars.MATCHA_STAGING_D1_ID }}
+          MATCHA_STAGING_ORIGIN: ${{ vars.MATCHA_STAGING_ORIGIN }}
+          MATCHA_STAGING_RESOURCES: workshop
+          MATCHA_STAGING_EMAIL: ${{ vars.MATCHA_STAGING_EMAIL }}
+          EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          RESET_EMAIL_ALLOWLIST: ${{ secrets.RESET_EMAIL_ALLOWLIST }}
+        shell: bash
+        run: |
+          head=$(git ls-remote --exit-code origin refs/heads/develop | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            printf '%s\n' 'Skipping deployment because develop has advanced.'
+            exit 0
+          fi
+          pnpm config:staging
+          pnpm exec wrangler deploy --dry-run --config wrangler.staging.json
+          pnpm exec wrangler d1 migrations apply DB --remote --config wrangler.staging.json
+          pnpm exec wrangler deploy --config wrangler.staging.json
+          headers=$(mktemp)
+          status=$(curl --silent --show-error --retry 3 --max-time 30 --dump-header "$headers" \
+            --output /dev/null --write-out '%{http_code}' "$MATCHA_STAGING_ORIGIN/posts")
+          test "$status" = 401
+          grep -iq '^www-authenticate: Basic realm="Matcha Log staging"' "$headers"

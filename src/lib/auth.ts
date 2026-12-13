@@ -1,14 +1,23 @@
-import { createSupabaseServerClient } from "@/lib/supabase-server";
-import type { User } from "@supabase/supabase-js";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { headers } from "next/headers";
+import { cache } from "react";
+import { getDb } from "@/lib/db";
+import { createAuth } from "./auth/factory";
 
-/**
- * Server Components / Server Actions でログイン中のユーザーを取得する
- * next-auth の getServerSession() の代替
- */
-export async function getServerUser(): Promise<User | null> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
+export async function getAuth() {
+  const { env, ctx } = await getCloudflareContext({ async: true });
+  return createAuth(await getDb(), env, task => ctx.waitUntil(task));
 }
+
+export const getCurrentUser = cache(async () => {
+  const requestHeaders = await headers();
+  if (!requestHeaders.has("cookie")) return null;
+  const auth = await getAuth();
+  const session = await auth.api.getSession({
+    headers: requestHeaders,
+    query: { disableRefresh: true },
+  });
+  return session?.user ?? null;
+});
+
+export const getServerUser = getCurrentUser;

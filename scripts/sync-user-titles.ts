@@ -1,51 +1,32 @@
-import { createClient } from "@supabase/supabase-js";
-import { updateUserTitles } from "../src/lib/titleUtils";
-import * as dotenv from "dotenv";
-dotenv.config();
+import { asc, gt } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { getPlatformProxy } from "wrangler";
+import * as schema from "../src/lib/db/schema";
+import { awardUserTitles } from "../src/lib/titleUtils";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const supabase = createClient<any>(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } }
-);
-
-async function updateAllUserTitles() {
-  console.log("Updating titles for all users...");
-
-  const { data: users } = await supabase
-    .from("users")
-    .select("id, name, email");
-
-  if (!users) {
-    console.log("No users found");
-    return;
-  }
-
-  console.log(`Found ${users.length} users`);
-
-  for (const user of users) {
-    console.log(`Updating titles for user: ${user.name || user.email}`);
-    try {
-      const newTitles = await updateUserTitles(user.id);
-      if (newTitles && newTitles.length > 0) {
-        console.log(
-          `  -> Unlocked ${newTitles.length} new titles: ${newTitles
-            .map((t: { name: string }) => t.name)
-            .join(", ")}`
-        );
-      } else {
-        console.log(`  -> No new titles unlocked`);
-      }
-    } catch (error) {
-      console.error(`  -> Error updating titles for user ${user.id}:`, error);
+// Use the same local D1 state as wrangler dev; this maintenance job has no remote mode.
+async function syncTitles() {
+  const proxy = await getPlatformProxy<CloudflareEnv>({ configPath: "wrangler.jsonc" });
+  try {
+    const db = drizzle(proxy.env.DB, { schema });
+    let after: string | undefined;
+    let processed = 0;
+    for (;;) {
+      const page = await db.select({ id: schema.users.id }).from(schema.users)
+        .where(after === undefined ? undefined : gt(schema.users.id, after))
+        .orderBy(asc(schema.users.id)).limit(50);
+      if (!page.length) break;
+      for (const user of page) await awardUserTitles(db, user.id);
+      processed += page.length;
+      after = page[page.length - 1].id;
     }
+    console.log(`Checked title grants for ${processed} local profiles.`);
+  } finally {
+    await proxy.dispose();
   }
-
-  console.log("Done!");
 }
 
-updateAllUserTitles().catch((e) => {
-  console.error(e);
-  process.exit(1);
+syncTitles().catch(() => {
+  console.error("Local title sync failed. Apply the D1 migrations first.");
+  process.exitCode = 1;
 });

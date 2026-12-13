@@ -24,7 +24,7 @@ const scoreStyle = (score: number): CSSProperties =>
 const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
   return (
     <>
-      <div className={styles.postCard}>
+      <article aria-label={post.title} className={styles.postCard}>
         <div className={styles.cardHeader}>
           {post.user && (
             <>
@@ -60,10 +60,8 @@ const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
             <div className={styles.postCardLikeButton}>
               <LikeButtonInlineWrapper
                 postId={post.id}
-                initialLiked={
-                  !!(myId && post.likes.some((like) => like.userId === myId))
-                }
-                initialLikeCount={post.likes.length}
+                initialLiked={post.likedByViewer}
+                initialLikeCount={post.likeCount}
                 onUpdate={onUpdate}
               />
             </div>
@@ -102,7 +100,7 @@ const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
           </div>
           {post.comment && <Comment comment={post.comment} />}
         </div>
-      </div>
+      </article>
     </>
   );
 };

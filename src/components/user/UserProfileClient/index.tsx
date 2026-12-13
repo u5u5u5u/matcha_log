@@ -20,7 +20,7 @@ type Post = {
   richness: number;
   sweetness: number;
   images: { url: string }[];
-  shop?: { name?: string | null };
+  shop?: { name?: string | null } | null;
 };
 
 type UserSimple = { id: string; name: string | null; iconUrl: string | null };
@@ -29,7 +29,6 @@ type Props = {
   user: {
     id: string;
     name: string | null;
-    email: string;
     iconUrl: string | null;
     activeTitle: { id: string; name: string } | null;
   };

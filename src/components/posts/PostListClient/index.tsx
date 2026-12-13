@@ -1,75 +1,30 @@
 "use client";
 
+import type { getPosts } from "@/app/actions/posts";
 import PostCard from "@/components/posts/PostCard";
-import type { Post } from "@/types/post";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import styles from "./index.module.scss";
-import { getPosts } from "@/app/actions/posts";
-import Loading from "@/components/util/Loading";
 
-interface PostsResponse {
-  posts: Post[];
-  myId: string | null;
-}
-
-export default function PostListClient() {
-  const [data, setData] = useState<PostsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const fetchData = async () => {
-    try {
-      const result = await getPosts();
-      if (result.error) {
-        setError(result.error);
-      } else {
-        setData(result as PostsResponse);
-      }
-    } catch {
-      setError("投稿の取得に失敗しました");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  if (isLoading) {
-    return (
-      <div className={styles.loadingContainer}>
-        <Loading />
-        <div className={styles.loadingText}>読み込み中...</div>
-      </div>
-    );
-  }
-
-  if (error) {
+export default function PostListClient({ result }: { result: Awaited<ReturnType<typeof getPosts>> }) {
+  const router = useRouter();
+  if (!result.posts) {
     return (
       <div className={styles.errorContainer}>
-        <div className={styles.errorText}>エラーが発生しました: {error}</div>
+        <div className={styles.errorText}>エラーが発生しました: {result.error}</div>
       </div>
     );
   }
-
-  if (!data || data.posts.length === 0) {
+  if (result.posts.length === 0) {
     return (
       <div className={styles.noDataContainer}>
         <div className={styles.noDataText}>投稿がありません。</div>
       </div>
     );
   }
-
   return (
     <div className={styles.postList}>
-      {data.posts.map((post) => (
-        <PostCard
-          key={post.id}
-          post={post}
-          myId={data.myId || undefined}
-          onUpdate={() => fetchData()}
-        />
+      {result.posts.map(post => (
+        <PostCard key={post.id} post={post} myId={result.myId ?? undefined} onUpdate={router.refresh} />
       ))}
     </div>
   );

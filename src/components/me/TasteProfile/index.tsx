@@ -3,14 +3,9 @@ import styles from "./index.module.scss";
 import CircularProgress from "../../util/CircularProgress";
 
 type Post = {
-  id: string;
-  title: string;
-  category: string;
   bitterness: number;
   richness: number;
   sweetness: number;
-  images: { url: string }[];
-  shop?: { name?: string | null };
 };
 
 type Props = {

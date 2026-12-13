@@ -1,5 +1,4 @@
 "use client";
-import { heicTo } from "heic-to";
 import { Upload } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
@@ -23,29 +22,10 @@ export default function PostUploadImage({
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [loadedImages, setLoadedImages] = useState<Set<string>>(new Set());
+  const [loadedImages, setLoadedImages] = useState<Set<string>>(() => new Set(initialUrls));
   const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const hasAutoOpenedRef = useRef(false);
-
-  // 初期URLsがある場合は、読み込み済みとして設定
-  useEffect(() => {
-    setUrls(initialUrls);
-    // 編集時: 初期URLsがある場合はfilesは空のまま（既存の画像）
-    // 新規時: 初期URLsが空なのでfilesも空
-    setFiles([]);
-    // 初期URLsがある場合は、それらを読み込み済みとして設定
-    if (initialUrls.length > 0) {
-      setLoadedImages(new Set(initialUrls));
-    }
-  }, [initialUrls]);
-
-  // 初期値が設定された後に一度だけ親に通知
-  useEffect(() => {
-    if (initialUrls.length > 0) {
-      onUpload([], initialUrls);
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!autoOpen || hasAutoOpenedRef.current || initialUrls.length > 0) {
@@ -359,7 +339,8 @@ export default function PostUploadImage({
     }
 
     const newUrls = urls.filter((_, i) => i !== idx);
-    const newFiles = files.filter((_, i) => i !== idx);
+    const fileIndex = urls.slice(0, idx).filter(url => url.startsWith("blob:")).length;
+    const newFiles = removedUrl.startsWith("blob:") ? files.filter((_, i) => i !== fileIndex) : files;
 
     // 読み込み状態からも削除されたURLを除去
     setLoadedImages((prev) => {
@@ -417,6 +398,7 @@ export default function PostUploadImage({
   // heicファイルをpngに変換する
   const convertHeicToPng = async (file: File) => {
     try {
+      const { heicTo } = await import("heic-to");
       const pngBlob = await heicTo({
         blob: file,
         type: "image/png",

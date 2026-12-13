@@ -1,7 +1,6 @@
 "use client";
 import React, { useState } from "react";
 import Image from "next/image";
-import {  heicTo } from "heic-to";
 
 const FilePreviewer: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
@@ -34,6 +33,7 @@ const FilePreviewer: React.FC = () => {
     //   quality: 0.5,
     // });
 
+    const { heicTo } = await import("heic-to");
     const png = await heicTo({
       blob: heicFile,
       type: "image/png",

@@ -23,7 +23,7 @@ type Post = {
   richness: number; // 濃さ 1-10
   sweetness: number; // 甘さ 1-10
   images: { url: string }[];
-  shop?: { name?: string | null };
+  shop?: { name?: string | null } | null;
 };
 
 type UserSimple = { id: string; name: string | null; iconUrl: string | null };

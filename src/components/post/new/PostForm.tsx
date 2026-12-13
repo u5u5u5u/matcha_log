@@ -121,16 +121,8 @@ export default function PostForm({ initialForm }: Props) {
         router.push("/posts");
       }
     } catch (err) {
-      if (
-        err &&
-        typeof err === "object" &&
-        "errors" in err &&
-        Array.isArray((err as { errors?: { message?: string }[] }).errors)
-      ) {
-        setError(
-          (err as { errors?: { message?: string }[] }).errors?.[0]?.message ||
-            "入力内容に誤りがあります",
-        );
+      if (err instanceof z.ZodError) {
+        setError(err.issues[0]?.message || "入力内容に誤りがあります");
       } else if (err instanceof Error) {
         setError(err.message);
       } else {
