@@ -5,28 +5,36 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./PostUploadImage.module.scss";
 import { compressImage, getFileSizeMB } from "@/lib/imageUtils";
 import Modal from "@/components/util/Modal";
+import type { DraftPhotos, LocalPhoto } from "../new/postDrafts";
 
 export default function PostUploadImage({
   onUpload,
   maxCount = 3,
-  initialUrls = [],
+  initialPhotos,
   disabled = false,
   onProcessingChange,
 }: {
-  onUpload: (files: File[], urls: string[]) => void;
+  onUpload: (photos: DraftPhotos) => void;
   maxCount?: number;
-  initialUrls?: string[];
+  initialPhotos: DraftPhotos;
   disabled?: boolean;
   onProcessingChange?: (processing: boolean) => void;
 }) {
-  const [urls, setUrls] = useState<string[]>(initialUrls);
-  const [files, setFiles] = useState<File[]>([]);
+  const [urls, setUrls] = useState(initialPhotos.urls);
+  const [files, setFiles] = useState(initialPhotos.files);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [loadedImages, setLoadedImages] = useState<Set<string>>(() => new Set(initialUrls));
+  const [loadedImages, setLoadedImages] = useState<Set<string>>(() => new Set(initialPhotos.urls));
   const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (initialPhotos.files.length === 0) return;
+    const previews = initialPhotos.files.map(({ preview }) => URL.createObjectURL(preview));
+    setUrls([...initialPhotos.urls, ...previews]);
+    return () => previews.forEach(url => URL.revokeObjectURL(url));
+  }, [initialPhotos]);
   useEffect(() => {
     onProcessingChange?.(isUploading);
   }, [isUploading, onProcessingChange]);
@@ -135,12 +143,13 @@ export default function PostUploadImage({
 
     try {
       // HEICファイルとその他の画像ファイルを処理
-      const processedFilesAndUrls = [];
+      const processedFilesAndUrls: (LocalPhoto & { url: string })[] = [];
 
       for (const file of validFiles) {
         try {
           let fileForSaving = file; // 保存用ファイル（HEICの場合は元のまま）
           let previewUrl = ""; // プレビュー用URL
+          let preview: Blob = file;
 
           if (isHeicFile(file)) {
             try {
@@ -151,6 +160,7 @@ export default function PostUploadImage({
               // 2. プレビュー用にPNGに変換
               const convertResult = await convertHeicToPng(file);
               previewUrl = convertResult.url;
+              preview = convertResult.blob;
 
               console.log(
                 `HEICファイルを処理: 保存用=${getFileSizeMB(file).toFixed(
@@ -192,11 +202,13 @@ export default function PostUploadImage({
             }
 
             fileForSaving = processedFile;
+            preview = processedFile;
             previewUrl = URL.createObjectURL(processedFile);
           }
 
           processedFilesAndUrls.push({
             file: fileForSaving,
+            preview,
             url: previewUrl,
           });
         } catch (fileError) {
@@ -218,7 +230,7 @@ export default function PostUploadImage({
       // 処理に成功したファイルがある場合のみ状態を更新
       if (processedFilesAndUrls.length > 0) {
         // 成功した変換結果を取得
-        const newFiles = processedFilesAndUrls.map((item) => item.file);
+        const newFiles = processedFilesAndUrls.map(({ file, preview }) => ({ file, preview }));
         const newPreviewUrls = processedFilesAndUrls.map((item) => item.url);
 
         // ステートを更新
@@ -228,8 +240,7 @@ export default function PostUploadImage({
         setFiles(updatedFiles);
         setUrls(updatedUrls);
 
-        // 親コンポーネントに通知（ファイルとプレビューURLの両方を渡す）
-        onUpload(updatedFiles, updatedUrls);
+        onUpload({ files: updatedFiles, urls: updatedUrls.filter(url => !url.startsWith("blob:")) });
       }
     } catch (error) {
       console.error("ファイル処理エラー:", error);
@@ -341,7 +352,7 @@ export default function PostUploadImage({
 
     setUrls(newUrls);
     setFiles(newFiles);
-    onUpload(newFiles, newUrls);
+    onUpload({ files: newFiles, urls: newUrls.filter(url => !url.startsWith("blob:")) });
   };
 
   // クリックイベントでファイル選択ダイアログを開く

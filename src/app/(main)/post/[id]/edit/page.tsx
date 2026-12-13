@@ -13,7 +13,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className={styles.container}>
-      <PostForm post={post} />
+      <PostForm key={currentUser.id + ":" + post.id} accountId={currentUser.id} post={post} />
     </div>
   );
 }

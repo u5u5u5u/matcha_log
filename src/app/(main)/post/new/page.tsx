@@ -4,10 +4,11 @@ import PostForm from "@/components/post/new/PostForm";
 import styles from "./page.module.scss";
 
 export default async function PostNewPage() {
-  if (!await getServerUser()) redirect("/login");
+  const user = await getServerUser();
+  if (!user) redirect("/login");
   return (
     <div className={styles.container}>
-      <PostForm />
+      <PostForm key={user.id} accountId={user.id} />
     </div>
   );
 }

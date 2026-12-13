@@ -18,6 +18,27 @@
   line-height: 1.5;
 }
 
+.draftPrompt {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #eef2e5;
+  color: #2d3825;
+  font-size: 0.9rem;
+}
+
+.draftActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.draftStatus {
+  color: #495057;
+  font-size: 0.8rem;
+}
+
 .fields {
   display: grid;
   min-width: 0;
