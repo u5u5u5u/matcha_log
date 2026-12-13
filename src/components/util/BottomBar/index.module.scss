@@ -10,10 +10,47 @@
 }
 
 .bottomNav {
+  --active-shift: -18px;
+  --circle-position: 12.5%;
+
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
   width: min(100%, 430px);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: calc(50% + var(--active-shift));
+    left: var(--circle-position);
+    z-index: -1;
+    width: min(70px, 25%);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 8px var(--color-main);
+    opacity: 0;
+    pointer-events: none;
+    transition: left 0.3s ease, opacity 0.2s ease;
+  }
+
+  &:has(> [aria-current="page"])::before {
+    opacity: 1;
+  }
+
+  &:has(> :nth-child(2)[aria-current="page"]) {
+    --circle-position: 37.5%;
+  }
+
+  &:has(> :nth-child(3)[aria-current="page"]) {
+    --circle-position: 62.5%;
+  }
+
+  &:has(> :nth-child(4)[aria-current="page"]) {
+    --circle-position: 87.5%;
+  }
 }
 
 .bottomNavLink {
@@ -25,7 +62,7 @@
   min-height: 54px;
   padding: 4px 2px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: #20270d;
   font: inherit;
@@ -33,6 +70,11 @@
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
+  transition: transform 0.3s ease, background-color 0.2s ease;
+
+  svg {
+    transition: opacity 0.3s ease;
+  }
 
   &:focus-visible {
     outline: 2px solid #20270d;
@@ -41,9 +83,21 @@
 }
 
 .active {
-  background: var(--color-accent);
+  transform: translateY(var(--active-shift));
 }
 
 .inactive:hover {
   background: rgb(255 255 255 / 32%);
+}
+
+.inactive svg {
+  opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottomNav::before,
+  .bottomNavLink,
+  .bottomNavLink svg {
+    transition: none;
+  }
 }
