@@ -56,14 +56,15 @@ export default function BottomBar() {
         >
           <Leaf size={38} strokeWidth={2} />
         </button>
-        <button
-          onClick={() => handleProtectedNavigation("/search")}
+        <Link
+          href="/search"
+          aria-label="探す"
           className={`${styles.bottomNavLink} ${
             isActivePage("/search") ? styles.active : styles.inactive
           }`}
         >
           <Search size={38} strokeWidth={2} />
-        </button>
+        </Link>
         <button
           onClick={() => handleProtectedNavigation("/me")}
           className={`${styles.bottomNavLink} ${
