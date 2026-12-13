@@ -18,7 +18,7 @@ export default function CategoryField({ value, onChange }: Props) {
       </label>
       <div
         className={styles.categorySelector}
-        role="radiogroup"
+        role="group"
         aria-label="カテゴリ選択"
       >
         <button

@@ -1,5 +1,5 @@
 import { getPostById } from "@/app/actions/posts";
-import PostEditForm from "@/components/post/edit/PostEditForm";
+import PostForm from "@/components/post/new/PostForm";
 import { getServerUser } from "@/lib/auth";
 import { notFound, redirect } from "next/navigation";
 import styles from "./page.module.scss";
@@ -13,7 +13,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className={styles.container}>
-      <PostEditForm postId={id} initialPost={post} />
+      <PostForm post={post} />
     </div>
   );
 }

@@ -51,7 +51,7 @@ export default function BottomBar() {
           type="button"
           aria-current={isActivePage("/post/new") ? "page" : undefined}
           onClick={() =>
-            handleProtectedNavigation("/post/new?openImagePicker=1")
+            handleProtectedNavigation("/post/new")
           }
           className={`${styles.bottomNavLink} ${
             isActivePage("/post/new") ? styles.active : styles.inactive

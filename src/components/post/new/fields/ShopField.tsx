@@ -10,7 +10,7 @@ type Props = {
 export default function ShopField({ value, onChange }: Props) {
   return (
     <div className={styles.field}>
-      <label htmlFor="shop">店舗名</label>
+      <label htmlFor="shop">店舗名（任意）</label>
       <Input
         id="shop"
         name="shop"

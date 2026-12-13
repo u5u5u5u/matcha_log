@@ -1,178 +1,124 @@
 "use client";
-import React, { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { z } from "zod";
+
+import { createPost, updatePost } from "@/app/actions/posts";
+import { uploadPostImage } from "@/app/actions/blob";
 import { Button } from "@/components/util/button";
+import { parsePost } from "@/lib/data/post-input";
+import { tasteAxes, type TasteAxis, type TasteValues } from "@/lib/taste";
+import type { Post } from "@/types/post";
+import { useRouter } from "next/navigation";
+import { useState, type ChangeEventHandler, type FormEvent } from "react";
 import {
-  TitleField,
-  CategoryField,
-  ShopField,
-  RatingSliders,
-  CommentField,
-  ImageUploadField,
+  CategoryField, CommentField, CoordinatesField, ImageUploadField, RatingSliders, ShopField, TitleField,
 } from "./fields";
 import styles from "./PostForm.module.scss";
-import { uploadPostImage } from "@/app/actions/blob";
-import { createPost } from "@/app/actions/posts";
-import { tasteAxes, TASTE_MAX, type TasteAxis } from "@/lib/taste";
 
-const schema = z.object({
-  title: z.string().min(1, "タイトルは必須です"),
-  category: z.enum(["SWEET", "DRINK"]),
-  bitterness: z.number().int().min(1).max(TASTE_MAX).nullable(),
-  richness: z.number().int().min(1).max(TASTE_MAX).nullable(),
-  sweetness: z.number().int().min(1).max(TASTE_MAX).nullable(),
-  comment: z.string().optional(),
-  shop: z.string().optional(),
-  images: z.array(z.string()).min(1, "画像は最低1枚必要です"),
-});
-
-type FormData = z.infer<typeof schema>;
-
-type Props = {
-  initialForm?: Partial<FormData>;
-};
-
-export default function PostForm({ initialForm }: Props) {
+export default function PostForm({ post }: { post?: Post }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [form, setForm] = useState<FormData>({
-    title: initialForm?.title || "",
-    category: initialForm?.category || "SWEET",
-    bitterness: initialForm?.bitterness ?? null,
-    richness: initialForm?.richness ?? null,
-    sweetness: initialForm?.sweetness ?? null,
-    comment: initialForm?.comment || "",
-    shop: initialForm?.shop || "",
-    images: initialForm?.images || [],
-  });
-  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [originalUrls] = useState(() => post?.images.map(image => image.url) ?? []);
+  const [photos, setPhotos] = useState<{ files: File[]; urls: string[] }>({ files: [], urls: originalUrls });
+  const [fields, setFields] = useState(() => ({
+    title: post?.title ?? "",
+    category: post?.category ?? "SWEET",
+    shop: post?.shop?.name ?? "",
+    shopLat: post?.shop?.lat?.toString() ?? "",
+    shopLng: post?.shop?.lng?.toString() ?? "",
+    comment: post?.comment ?? "",
+  }));
+  const [changedTaste, setChangedTaste] = useState<Partial<TasteValues>>({});
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const hasSelectedImages = form.images.length > 0;
-  const autoOpenImagePicker = searchParams.get("openImagePicker") === "1";
+  const [saving, setSaving] = useState(false);
+  const [processingImages, setProcessingImages] = useState(false);
 
-  const handleChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-    >,
-  ) => {
-    const { name, value, type } = e.target;
-    setForm({ ...form, [name]: type === "number" ? Number(value) : value });
+  const updateText: ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement> = ({ currentTarget }) => {
+    const { name, value } = currentTarget;
+    setFields(previous => ({ ...previous, [name]: value }));
   };
 
-  const handleImageUpload = (files: File[], urls: string[]) => {
-    setImageFiles(files);
-    setForm({ ...form, images: urls });
-  };
+  const rating = (key: TasteAxis) => changedTaste[key] === undefined ? post?.[key] ?? null : changedTaste[key];
+  const legacy = (key: TasteAxis) => changedTaste[key] === undefined ? post?.legacyTaste[key] ?? null : null;
 
-  const handleRatingChange = (
-    name: TasteAxis,
-    value: number | null,
-  ) => {
-    setForm((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving || processingImages) return;
     setError(null);
-    setLoading(true);
 
+    if (photos.urls.length === 0) {
+      setError("写真を1枚以上追加してください。");
+      return;
+    }
+    const form = new FormData(event.currentTarget);
+    form.set("category", fields.category);
+    for (const { key } of tasteAxes) {
+      const value = changedTaste[key];
+      if (value !== undefined) form.set(key, String(value ?? ""));
+    }
+    for (const url of photos.urls) form.append("images[]", url);
+    if (!parsePost(form, originalUrls).success) {
+      setError("品名・店舗位置・写真の入力を確認してください。");
+      return;
+    }
+
+    setSaving(true);
     try {
-      schema.parse(form);
+      const uploadedUrls = await Promise.all(photos.files.map(async file => {
+        const upload = new FormData();
+        upload.append("file", file);
+        const result = await uploadPostImage(upload);
+        if (!result.url) throw new Error(result.error || "写真をアップロードできませんでした。");
+        return result.url;
+      }));
+      form.delete("images[]");
+      const existingUrls = photos.urls.filter(url => !url.startsWith("blob:"));
+      for (const url of [...existingUrls, ...uploadedUrls]) form.append("images[]", url);
 
-      // 画像ファイルがある場合は先にアップロード
-      let uploadedImageUrls: string[] = [];
-      if (imageFiles.length > 0) {
-        const uploadPromises = imageFiles.map(async (file) => {
-          const formData = new FormData();
-          formData.append("file", file);
-
-          const result = await uploadPostImage(formData);
-
-          if (result.error) {
-            throw new Error(result.error);
-          }
-
-          return result.url || "";
-        });
-
-        uploadedImageUrls = await Promise.all(uploadPromises);
-      }
-
-      // APIにPOSTリクエスト
-      const fd = new FormData();
-      fd.append("title", form.title);
-      fd.append("category", form.category);
-      for (const { key } of tasteAxes) fd.append(key, String(form[key] ?? ""));
-      fd.append("comment", form.comment || "");
-      fd.append("shop", form.shop || "");
-
-      // アップロードされた画像URLを使用
-      uploadedImageUrls.forEach((url) => {
-        if (url) fd.append("images[]", url);
-      });
-
-      const data = await createPost(fd);
-      if (data.error) {
-        setError(data.error);
+      const result = post ? await updatePost(post.id, form) : await createPost(form);
+      if (result.error) {
+        setError(result.error);
       } else {
         router.push("/posts");
       }
-    } catch (err) {
-      if (err instanceof z.ZodError) {
-        setError(err.issues[0]?.message || "入力内容に誤りがあります");
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("入力内容に誤りがあります");
-      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "投稿の保存に失敗しました。");
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
-  };
+  }
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
-      <ImageUploadField
-        onUpload={handleImageUpload}
-        initialUrls={form.images || []}
-        maxCount={3}
-        autoOpen={autoOpenImagePicker}
-      />
+      <h1>{post ? "投稿を編集" : "新しい投稿"}</h1>
+      <p className={styles.instructions}>写真・品名・カテゴリは必須です。</p>
+      <fieldset disabled={saving} className={styles.fields}>
+        <ImageUploadField initialUrls={originalUrls}
+          onUpload={(files, urls) => setPhotos({ files, urls })}
+          onProcessingChange={setProcessingImages} disabled={saving} />
 
-      {!hasSelectedImages && (
-        <p className={styles.helperText}>
-          最初に画像を1枚以上選択すると、投稿内容の入力欄が表示されます。
-        </p>
-      )}
+        <TitleField value={fields.title} onChange={updateText} />
+        <CategoryField value={fields.category}
+          onChange={category => setFields(previous => ({ ...previous, category }))} />
+        <RatingSliders
+          bitterness={rating("bitterness")}
+          richness={rating("richness")}
+          sweetness={rating("sweetness")}
+          legacyTaste={{ bitterness: legacy("bitterness"), richness: legacy("richness"), sweetness: legacy("sweetness") }}
+          onChange={(key, value) => setChangedTaste(previous => ({ ...previous, [key]: value }))}
+        />
 
-      {hasSelectedImages && (
-        <>
-          <TitleField value={form.title} onChange={handleChange} />
+        <ShopField value={fields.shop} onChange={updateText} />
+        {post && (
+          <details className={styles.coordinates}>
+            <summary>店舗の位置情報（任意）</summary>
+            <CoordinatesField latValue={fields.shopLat} lngValue={fields.shopLng} onChange={updateText} />
+          </details>
+        )}
+        <CommentField value={fields.comment} onChange={updateText} />
+      </fieldset>
 
-          <CategoryField
-            value={form.category}
-            onChange={(category) => setForm({ ...form, category })}
-          />
-
-          <ShopField value={form.shop || ""} onChange={handleChange} />
-
-          <RatingSliders
-            bitterness={form.bitterness}
-            richness={form.richness}
-            sweetness={form.sweetness}
-            onChange={handleRatingChange}
-          />
-
-          <CommentField value={form.comment || ""} onChange={handleChange} />
-
-          {error && <div className={styles.error}>{error}</div>}
-          <Button type="submit" disabled={loading}>
-            {loading ? "送信中..." : "投稿する"}
-          </Button>
-        </>
-      )}
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      <Button type="submit" disabled={saving || processingImages}>
+        {saving ? "保存中…" : post ? "保存" : "投稿する"}
+      </Button>
     </form>
   );
 }
