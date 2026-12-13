@@ -35,10 +35,13 @@ export async function stagingConfig(local, env, fetchApi = fetch) {
     else config.send_email = [{ name: "EMAIL", destination_address: recipient, allowed_sender_addresses: [sender] }];
   }
   const api = accountClient(account, env.CLOUDFLARE_API_TOKEN, fetchApi);
-  const [db, media, workersDev] = await Promise.all([
-    api("/d1/database/" + databaseId), api("/r2/buckets/" + bucket), api("/workers/subdomain"),
+  const [db, workersDev, mediaObjects] = await Promise.all([
+    api("/d1/database/" + databaseId),
+    api("/workers/subdomain"),
+    // Verify this bucket using a token with read access to this bucket alone.
+    api("/r2/buckets/" + bucket + "/objects?per_page=1"),
   ]);
-  check(db.name === database && db.uuid === databaseId && media.name === bucket &&
+  check(db.name === database && db.uuid === databaseId && Array.isArray(mediaObjects) &&
     origin === "https://" + name + "." + workersDev.subdomain + ".workers.dev", "Staging resource identity mismatch.");
   return config;
 }

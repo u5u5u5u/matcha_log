@@ -47,7 +47,10 @@ function cloudflare(state = {}) {
     if (path === "/d1/database/" + productionDatabase) return ok({ name: state.prodName ?? prod, uuid: productionDatabase });
     if (path === "/d1/database/" + stagingDatabase) return ok({ name: staging, uuid: stagingDatabase });
     if (path === "/r2/buckets/" + prodBucket) return ok({ name: state.bucket ?? prodBucket });
-    if (path === "/r2/buckets/" + stageBucket) return ok({ name: stageBucket });
+    if (path === "/r2/buckets/" + stageBucket + "/objects") {
+      assert.equal(url.searchParams.get("per_page"), "1");
+      return ok([]);
+    }
     if (path.endsWith("/domains/managed")) return ok({ enabled: state.public ?? false });
     if (path.endsWith("/domains/custom")) return ok({ domains: state.domains ?? [] });
     if (path === "/workers/scripts/" + prod + "/settings") {

@@ -72,9 +72,9 @@ jobs:
             exit 0
           fi
           pnpm config:staging
-          pnpm exec wrangler deploy --dry-run --config wrangler.staging.json
+          pnpm exec wrangler deploy --dry-run --keep-vars --config wrangler.staging.json
           pnpm exec wrangler d1 migrations apply DB --remote --config wrangler.staging.json
-          pnpm exec wrangler deploy --config wrangler.staging.json
+          pnpm exec wrangler deploy --keep-vars --config wrangler.staging.json
           headers=$(mktemp)
           status=$(curl --silent --show-error --retry 3 --max-time 30 --dump-header "$headers" \
             --output /dev/null --write-out '%{http_code}' "$MATCHA_STAGING_ORIGIN/posts")
