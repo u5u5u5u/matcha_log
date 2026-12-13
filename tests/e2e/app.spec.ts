@@ -73,6 +73,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   await page.getByLabel("タイトル").fill(title);
   await page.getByRole("button", { name: "ドリンク", exact: true }).click();
   await page.getByLabel("店舗名").fill(shop);
+  await expect(page.getByRole("button", { name: "濃さ 3 / 5" })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "濃さ 5 / 5" }).click();
   await page.getByLabel("コメント").fill("ローカル画像の検証");
   await page.getByRole("button", { name: "投稿する" }).click();
@@ -88,6 +89,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   await result.click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByRole("list", { name: "味指数" }).getByText("濃さ 5 / 5", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "味指数" }).getByText("苦さ 未評価", { exact: true })).toBeVisible();
   await expect.poll(() => page.getByAltText("thumb").evaluate(
     image => (image as HTMLImageElement).naturalWidth,
   )).toBeGreaterThan(0);

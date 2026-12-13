@@ -54,3 +54,16 @@
 .inactive {
   color: #7b8470;
 }
+
+.clearRating {
+  justify-self: start;
+  min-height: 40px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #4f6325;
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}

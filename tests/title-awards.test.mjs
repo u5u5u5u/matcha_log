@@ -61,6 +61,22 @@ test("grant SQL includes the new post atomically, preserves threshold boundaries
   grant();
   assert.deepEqual(grants(), ["above","bitter","count","later","rich","sweet"]);
 });
+test("taste queries distinguish a selected three, a legacy three, and an unrated axis", t => {
+  const { legacyPostRatings, postRatings } = require("../src/lib/data/taste.ts");
+  const { gte } = require("drizzle-orm");
+  const db = database(t);
+  db.exec("INSERT INTO users(id,email) VALUES('u','u@example.test')");
+  const add = db.prepare("INSERT INTO posts(id,title,title_search,category,bitterness,richness,sweetness,richness_rating,user_id) VALUES (?,? ,?,'SWEET',3,?,3,?,'u')");
+  for (const [id, raw, rating] of [["selected", 3, 3], ["legacy", 3, null], ["unrated", 3, 0], ["ten", 7, null]]) {
+    add.run(id, id, id, raw, rating);
+  }
+  const query = drizzle({}).select({ id: posts.id, rating: postRatings.richness.as("rating"),
+    legacy: legacyPostRatings.richness.as("legacy") }).from(posts).orderBy(posts.id);
+  const rows = db.prepare(query.toSQL().sql).all().map(row => [row.id, row.rating, row.legacy]);
+  assert.deepEqual(rows, [["legacy", null, 3], ["selected", 3, null], ["ten", 4, null], ["unrated", null, null]]);
+  const { sql, params } = query.where(gte(postRatings.richness, 1)).toSQL();
+  assert.deepEqual(db.prepare(sql).all(...params).map(row => row.id), ["selected", "ten"]);
+});
 test("Unicode match keys retain ILIKE wildcards and literal escaped characters", t => {
   const { containsSearchTerm } = require("../src/lib/data/search.ts");
   const db = database(t);

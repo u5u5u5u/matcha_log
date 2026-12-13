@@ -4,13 +4,13 @@ import styles from "./RatingSliders.module.scss";
 
 type Props = TasteValues & {
   legacyTaste?: TasteValues;
-  onChange: (name: TasteAxis, value: number) => void;
+  onChange: (name: TasteAxis, value: number | null) => void;
 };
 
 export default function RatingSliders({ legacyTaste, onChange, ...taste }: Props) {
   return (
     <section aria-label="味指数" className={styles.sliderSection}>
-      <p className={styles.scaleHint}>味の強さを選ぶ（1 弱い・5 強い）</p>
+      <p className={styles.scaleHint}>味指数は任意（1 弱い・5 強い）</p>
       {tasteAxes.map(({ key, label }) => {
         const value = taste[key];
         return (
@@ -35,6 +35,11 @@ export default function RatingSliders({ legacyTaste, onChange, ...taste }: Props
                 );
               })}
             </div>
+            {(value !== null || legacyTaste?.[key] != null) && (
+              <button type="button" className={styles.clearRating} onClick={() => onChange(key, null)}>
+                {label}を未評価にする
+              </button>
+            )}
           </div>
         );
       })}
