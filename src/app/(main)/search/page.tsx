@@ -61,6 +61,28 @@ function createRangeLabel(label: string, min?: number, max?: number) {
   return undefined;
 }
 
+function TasteRangeField({
+  label, prefix, min, max,
+}: { label: string; prefix: string; min?: string; max?: string }) {
+  return (
+    <fieldset className={styles.rangeField}>
+      <legend>{label}（1〜10）</legend>
+      <div className={styles.rangeInputs}>
+        <label>
+          下限
+          <input name={prefix + "Min"} type="number" min={1} max={10}
+            defaultValue={min} aria-label={label + "の下限"} />
+        </label>
+        <label>
+          上限
+          <input name={prefix + "Max"} type="number" min={1} max={10}
+            defaultValue={max} aria-label={label + "の上限"} />
+        </label>
+      </div>
+    </fieldset>
+  );
+}
+
 export default async function SearchPage({
   searchParams,
 }: {
@@ -104,26 +126,29 @@ export default async function SearchPage({
       .where(containsSearchTerm(shops.nameSearch, shopQuery)).limit(100)) : undefined,
   );
   const posts = await readPosts(db, { where, take: 20 });
-  const activeFilterLabels = [
-    category
-      ? `カテゴリ: ${category === "SWEET" ? "スイーツ" : "ドリンク"}`
-      : undefined,
+  const detailFilterLabels = [
     shopQuery ? `店舗: ${shopQuery}` : undefined,
     createRangeLabel("濃さ", richnessRange.min, richnessRange.max),
     createRangeLabel("苦さ", bitternessRange.min, bitternessRange.max),
     createRangeLabel("甘さ", sweetnessRange.min, sweetnessRange.max),
   ].filter((label): label is string => Boolean(label));
-
-  const hasDetailFilter = activeFilterLabels.length > 0;
+  const activeFilterLabels = category
+    ? [`カテゴリ: ${category === "SWEET" ? "スイーツ" : "ドリンク"}`, ...detailFilterLabels]
+    : detailFilterLabels;
+  const hasDetailFilter = detailFilterLabels.length > 0;
 
   return (
     <div className={styles.page}>
       <div className={styles.container}>
         <div className={styles.searchPanel}>
           <form method="get" className={styles.searchForm}>
+            <label htmlFor="post-keyword" className={styles.searchLabel}>品名で検索</label>
             <div className={styles.mainSearchRow}>
               <input
+                id="post-keyword"
                 name="q"
+                type="search"
+                placeholder="抹茶ラテ"
                 defaultValue={q}
                 className={styles.mainInput}
               />
@@ -132,27 +157,29 @@ export default async function SearchPage({
               </button>
             </div>
 
+            <fieldset className={styles.categoryFilter}>
+              <legend>カテゴリ</legend>
+              <div className={styles.categoryOptions}>
+                {[["", "すべて"], ["SWEET", "スイーツ"], ["DRINK", "ドリンク"]].map(([value, label]) => (
+                  <label key={value}>
+                    <input type="radio" name="cat" value={value} defaultChecked={(category ?? "") === value} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <details className={styles.detailAccordion} open={hasDetailFilter}>
               <summary className={styles.detailSummary}>
-                詳細フィルター
+                店舗・味で絞り込む
                 {hasDetailFilter && (
                   <span className={styles.summaryBadge}>
-                    適用中 {activeFilterLabels.length}
+                    適用中 {detailFilterLabels.length}
                   </span>
                 )}
               </summary>
 
               <div className={styles.detailBody}>
                 <div className={styles.fieldGrid}>
-                  <label className={styles.field}>
-                    <span>カテゴリ</span>
-                    <select name="cat" defaultValue={cat || ""}>
-                      <option value="">すべて</option>
-                      <option value="SWEET">スイーツ</option>
-                      <option value="DRINK">ドリンク</option>
-                    </select>
-                  </label>
-
                   <label className={styles.field}>
                     <span>店舗名</span>
                     <input
@@ -162,74 +189,9 @@ export default async function SearchPage({
                     />
                   </label>
 
-                  <div className={styles.rangeField}>
-                    <span>濃さ（1〜10）</span>
-                    <div className={styles.rangeInputs}>
-                      <input
-                        name="rMin"
-                        type="number"
-                        min={1}
-                        max={10}
-                        defaultValue={richnessMinValue}
-                        placeholder="min"
-                      />
-                      <span>〜</span>
-                      <input
-                        name="rMax"
-                        type="number"
-                        min={1}
-                        max={10}
-                        defaultValue={richnessMaxValue}
-                        placeholder="max"
-                      />
-                    </div>
-                  </div>
-
-                  <div className={styles.rangeField}>
-                    <span>苦さ（1〜10）</span>
-                    <div className={styles.rangeInputs}>
-                      <input
-                        name="bMin"
-                        type="number"
-                        min={1}
-                        max={10}
-                        defaultValue={bMin}
-                        placeholder="min"
-                      />
-                      <span>〜</span>
-                      <input
-                        name="bMax"
-                        type="number"
-                        min={1}
-                        max={10}
-                        defaultValue={bMax}
-                        placeholder="max"
-                      />
-                    </div>
-                  </div>
-
-                  <div className={styles.rangeField}>
-                    <span>甘さ（1〜10）</span>
-                    <div className={styles.rangeInputs}>
-                      <input
-                        name="sMin"
-                        type="number"
-                        min={1}
-                        max={10}
-                        defaultValue={sMin}
-                        placeholder="min"
-                      />
-                      <span>〜</span>
-                      <input
-                        name="sMax"
-                        type="number"
-                        min={1}
-                        max={10}
-                        defaultValue={sMax}
-                        placeholder="max"
-                      />
-                    </div>
-                  </div>
+                  <TasteRangeField label="濃さ" prefix="r" min={richnessMinValue} max={richnessMaxValue} />
+                  <TasteRangeField label="苦さ" prefix="b" min={bMin} max={bMax} />
+                  <TasteRangeField label="甘さ" prefix="s" min={sMin} max={sMax} />
                 </div>
 
                 <div className={styles.detailActions}>
