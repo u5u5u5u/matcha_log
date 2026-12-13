@@ -7,32 +7,82 @@ import { parsePost } from "@/lib/data/post-input";
 import { tasteAxes, type TasteAxis, type TasteValues } from "@/lib/taste";
 import type { Post } from "@/types/post";
 import { useRouter } from "next/navigation";
-import { useState, type ChangeEventHandler, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEventHandler, type FormEvent } from "react";
 import {
   CategoryField, CommentField, CoordinatesField, ImageUploadField, RatingSliders, ShopField, TitleField,
 } from "./fields";
 import styles from "./PostForm.module.scss";
+import { deletePostDraft, readPostDraft, savePostDraft, type PostDraft } from "./postDrafts";
 
-export default function PostForm({ post }: { post?: Post }) {
+export default function PostForm({ accountId, post }: { accountId: string; post?: Post }) {
   const router = useRouter();
   const [originalUrls] = useState(() => post?.images.map(image => image.url) ?? []);
-  const [photos, setPhotos] = useState<{ files: File[]; urls: string[] }>({ files: [], urls: originalUrls });
-  const [fields, setFields] = useState(() => ({
-    title: post?.title ?? "",
-    category: post?.category ?? "SWEET",
-    shop: post?.shop?.name ?? "",
-    shopLat: post?.shop?.lat?.toString() ?? "",
-    shopLng: post?.shop?.lng?.toString() ?? "",
-    comment: post?.comment ?? "",
+  const [draft, setDraft] = useState<PostDraft>(() => ({
+    id: "",
+    fields: {
+      title: post?.title ?? "", category: post?.category ?? "SWEET", shop: post?.shop?.name ?? "",
+      shopLat: post?.shop?.lat?.toString() ?? "", shopLng: post?.shop?.lng?.toString() ?? "",
+      comment: post?.comment ?? "",
+    },
+    taste: {},
+    photos: { urls: originalUrls, files: [] },
   }));
-  const [changedTaste, setChangedTaste] = useState<Partial<TasteValues>>({});
+  const currentDraft = useRef(draft);
+  const [photoSeed, setPhotoSeed] = useState({ key: "initial", photos: draft.photos });
+  const [previousDraft, setPreviousDraft] = useState<PostDraft | null>();
+  const [draftStatus, setDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [processingImages, setProcessingImages] = useState(false);
+  const draftKey = JSON.stringify([accountId, post?.id ?? "new"]);
+  const { fields, photos, taste: changedTaste } = draft;
+
+  useEffect(() => {
+    let active = true;
+    void readPostDraft(draftKey).then(previous => {
+      if (active) setPreviousDraft(previous);
+    }, () => {
+      if (!active) return;
+      setDraftStatus("error");
+      setPreviousDraft(null);
+    });
+    return () => { active = false; };
+  }, [draftKey]);
+
+  function applyDraft(next: PostDraft) {
+    currentDraft.current = next;
+    setDraft(next);
+  }
+
+  function changeDraft(changes: Partial<Omit<PostDraft, "id">>) {
+    const current = currentDraft.current;
+    const next = { ...current, ...changes, id: current.id || crypto.randomUUID() };
+    applyDraft(next);
+    setDraftStatus("saving");
+    void savePostDraft(draftKey, next).then(() => {
+      if (currentDraft.current === next) setDraftStatus("saved");
+    }, () => {
+      if (currentDraft.current === next) setDraftStatus("error");
+    });
+  }
+
+  function resumeDraft(previous: PostDraft) {
+    applyDraft(previous);
+    setPhotoSeed({ key: previous.id, photos: previous.photos });
+    setPreviousDraft(null);
+    setDraftStatus("saved");
+  }
+
+  function discardDraft(previous: PostDraft) {
+    setPreviousDraft(null);
+    void deletePostDraft(draftKey, previous.id).catch(() => {
+      if (!currentDraft.current.id) setDraftStatus("error");
+    });
+  }
 
   const updateText: ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement> = ({ currentTarget }) => {
     const { name, value } = currentTarget;
-    setFields(previous => ({ ...previous, [name]: value }));
+    changeDraft({ fields: { ...currentDraft.current.fields, [name]: value } });
   };
 
   const rating = (key: TasteAxis) => changedTaste[key] === undefined ? post?.[key] ?? null : changedTaste[key];
@@ -40,10 +90,10 @@ export default function PostForm({ post }: { post?: Post }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || processingImages) return;
+    if (saving || processingImages || previousDraft !== null) return;
     setError(null);
 
-    if (photos.urls.length === 0) {
+    if (photos.urls.length + photos.files.length === 0) {
       setError("写真を1枚以上追加してください。");
       return;
     }
@@ -54,6 +104,8 @@ export default function PostForm({ post }: { post?: Post }) {
       if (value !== undefined) form.set(key, String(value ?? ""));
     }
     for (const url of photos.urls) form.append("images[]", url);
+    // Count local photos in the preflight validation before they have uploaded URLs.
+    photos.files.forEach((_, index) => form.append("images[]", `pending-photo:${index}`));
     if (!parsePost(form, originalUrls).success) {
       setError("品名・店舗位置・写真の入力を確認してください。");
       return;
@@ -61,7 +113,7 @@ export default function PostForm({ post }: { post?: Post }) {
 
     setSaving(true);
     try {
-      const uploadedUrls = await Promise.all(photos.files.map(async file => {
+      const uploadedUrls = await Promise.all(photos.files.map(async ({ file }) => {
         const upload = new FormData();
         upload.append("file", file);
         const result = await uploadPostImage(upload);
@@ -69,13 +121,13 @@ export default function PostForm({ post }: { post?: Post }) {
         return result.url;
       }));
       form.delete("images[]");
-      const existingUrls = photos.urls.filter(url => !url.startsWith("blob:"));
-      for (const url of [...existingUrls, ...uploadedUrls]) form.append("images[]", url);
+      for (const url of [...photos.urls, ...uploadedUrls]) form.append("images[]", url);
 
       const result = post ? await updatePost(post.id, form) : await createPost(form);
       if (result.error) {
         setError(result.error);
       } else {
+        if (draft.id) await deletePostDraft(draftKey, draft.id).catch(() => {});
         router.push("/posts");
       }
     } catch (cause) {
@@ -85,24 +137,41 @@ export default function PostForm({ post }: { post?: Post }) {
     }
   }
 
+  const blocked = saving || previousDraft !== null;
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
       <h1>{post ? "投稿を編集" : "新しい投稿"}</h1>
       <p className={styles.instructions}>写真・品名・カテゴリは必須です。</p>
-      <fieldset disabled={saving} className={styles.fields}>
-        <ImageUploadField initialUrls={originalUrls}
-          onUpload={(files, urls) => setPhotos({ files, urls })}
-          onProcessingChange={setProcessingImages} disabled={saving} />
+      {previousDraft && (
+        <div className={styles.draftPrompt}>
+          <p>この端末に下書きがあります。</p>
+          <div className={styles.draftActions}>
+            <Button type="button" onClick={() => resumeDraft(previousDraft)}>下書きから再開</Button>
+            <Button type="button" variant="ghost" onClick={() => discardDraft(previousDraft)}>下書きを破棄</Button>
+          </div>
+        </div>
+      )}
+      {draftStatus !== "idle" && (
+        <p className={styles.draftStatus} role="status">
+          {draftStatus === "saved" ? "下書きを端末に保存しました。" :
+            draftStatus === "saving" ? "下書きを保存中…" : "端末の下書き保存を利用できません。"}
+        </p>
+      )}
+      <fieldset disabled={blocked} className={styles.fields}>
+        <ImageUploadField key={photoSeed.key} initialPhotos={photoSeed.photos}
+          onUpload={photos => changeDraft({ photos })}
+          onProcessingChange={setProcessingImages} disabled={blocked} />
 
         <TitleField value={fields.title} onChange={updateText} />
         <CategoryField value={fields.category}
-          onChange={category => setFields(previous => ({ ...previous, category }))} />
+          onChange={category => changeDraft({ fields: { ...currentDraft.current.fields, category } })} />
         <RatingSliders
           bitterness={rating("bitterness")}
           richness={rating("richness")}
           sweetness={rating("sweetness")}
           legacyTaste={{ bitterness: legacy("bitterness"), richness: legacy("richness"), sweetness: legacy("sweetness") }}
-          onChange={(key, value) => setChangedTaste(previous => ({ ...previous, [key]: value }))}
+          onChange={(key: TasteAxis, value: TasteValues[TasteAxis]) =>
+            changeDraft({ taste: { ...currentDraft.current.taste, [key]: value } })}
         />
 
         <ShopField value={fields.shop} onChange={updateText} />
@@ -116,7 +185,7 @@ export default function PostForm({ post }: { post?: Post }) {
       </fieldset>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
-      <Button type="submit" disabled={saving || processingImages}>
+      <Button type="submit" disabled={blocked || processingImages}>
         {saving ? "保存中…" : post ? "保存" : "投稿する"}
       </Button>
     </form>

@@ -2,6 +2,7 @@ import React from "react";
 import dynamic from "next/dynamic";
 import styles from "./ImageUploadField.module.scss";
 import { Asterisk } from "lucide-react";
+import type { DraftPhotos } from "../postDrafts";
 
 const UploadImage = dynamic(
   () => import("@/components/post/edit/PostUploadImage"),
@@ -9,8 +10,8 @@ const UploadImage = dynamic(
 );
 
 type Props = {
-  onUpload: (files: File[], urls: string[]) => void;
-  initialUrls?: string[];
+  onUpload: (photos: DraftPhotos) => void;
+  initialPhotos: DraftPhotos;
   maxCount?: number;
   disabled?: boolean;
   onProcessingChange?: (processing: boolean) => void;
@@ -18,7 +19,7 @@ type Props = {
 
 export default function ImageUploadField({
   onUpload,
-  initialUrls = [],
+  initialPhotos,
   maxCount = 3,
   disabled = false,
   onProcessingChange,
@@ -32,7 +33,7 @@ export default function ImageUploadField({
       <UploadImage
         onUpload={onUpload}
         maxCount={maxCount}
-        initialUrls={initialUrls}
+        initialPhotos={initialPhotos}
         disabled={disabled}
         onProcessingChange={onProcessingChange}
       />

@@ -62,7 +62,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   const previousCookies = await context.cookies();
 
   await page.goto("/post/new");
-  await expect(page.getByLabel("品名")).toBeVisible();
+  await expect(page.getByLabel("品名")).toBeEnabled();
   await expect(page.getByRole("button", { name: "投稿する" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({
     name: "matcha.png",
@@ -73,6 +73,14 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     ),
   });
   await page.getByLabel("品名").fill(title);
+  await expect(page.getByText("下書きを端末に保存しました。")).toBeVisible();
+  await page.goto("/posts");
+  await page.goto("/post/new");
+  await page.getByRole("button", { name: "下書きから再開" }).click();
+  await expect(page.getByLabel("品名")).toHaveValue(title);
+  await expect.poll(() => page.getByAltText("preview").evaluate(
+    image => (image as HTMLImageElement).naturalWidth,
+  )).toBeGreaterThan(0);
   await page.getByRole("button", { name: "ドリンク", exact: true }).click();
   await page.getByLabel("店舗名").fill(shop);
   await expect(page.getByRole("button", { name: "濃さ 3 / 5" })).toHaveAttribute("aria-pressed", "false");
@@ -81,6 +89,9 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   await page.getByRole("button", { name: "投稿する" }).click();
   await expect(page).toHaveURL(/\/posts$/);
   await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await page.goto("/post/new");
+  await expect(page.getByLabel("品名")).toBeEnabled();
+  await expect(page.getByRole("button", { name: "下書きから再開" })).toHaveCount(0);
 
   const params = new URLSearchParams({ q: title, cat: "DRINK", shop, rMin: "5", rMax: "5" });
   await page.goto("/search?" + params);
@@ -138,7 +149,13 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     await readerContext.close();
   }
   await page.getByRole("link", { name: "編集", exact: true }).click();
+  const editURL = page.url();
   await page.getByLabel("品名").fill(title + "-更新");
+  await expect(page.getByText("下書きを端末に保存しました。")).toBeVisible();
+  await page.goto("/posts");
+  await page.goto(editURL);
+  await page.getByRole("button", { name: "下書きから再開" }).click();
+  await expect(page.getByLabel("品名")).toHaveValue(title + "-更新");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page).toHaveURL(/\/posts$/);
   await expect(page.getByText(title + "-更新", { exact: true })).toBeVisible();
