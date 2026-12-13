@@ -5,6 +5,8 @@ import { getDb } from "@/lib/db";
 import { posts as postTable, shops } from "@/lib/db/schema";
 import { containsSearchTerm } from "@/lib/data/search";
 import { readPosts } from "@/lib/data/posts";
+import { isHeicUrl } from "@/lib/storageUrl";
+import HeicImage from "@/components/util/HeicImage";
 import Image from "next/image";
 import Link from "next/link";
 import React from "react";
@@ -223,29 +225,46 @@ export default async function SearchPage({
           {posts.length === 0 ? (
             <div className={styles.emptyState}>該当する投稿がありません。</div>
           ) : (
-            posts.map((post) => (
-              <Link
-                key={post.id}
-                href={`/post/${post.id}`}
-                className={styles.postCard}
-                aria-label={post.title}
-                title={post.title}
-              >
-                <div className={styles.postCardInner}>
-                  {post.images.length > 0 ? (
-                    <Image
-                      src={post.images[0].url}
-                      alt={post.title}
-                      width={320}
-                      height={320}
-                      className={styles.postImage}
-                    />
-                  ) : (
-                    <div className={styles.noImage}>No Image</div>
-                  )}
-                </div>
-              </Link>
-            ))
+            posts.map((post) => {
+              const photo = post.images[0];
+              const summaryId = `result-${post.id}`;
+              return (
+                <Link
+                  key={post.id}
+                  href={`/post/${post.id}`}
+                  className={styles.postCard}
+                  aria-label={post.title}
+                  aria-describedby={summaryId}
+                >
+                  <div className={styles.postPhoto}>
+                    {photo && isHeicUrl(photo.url) ? (
+                      <HeicImage src={photo.url} alt="" width={320} height={320} className={styles.postImage} />
+                    ) : photo ? (
+                      <Image
+                        src={photo.url}
+                        alt=""
+                        width={320}
+                        height={320}
+                        className={styles.postImage}
+                      />
+                    ) : (
+                      <div className={styles.noImage}>写真なし</div>
+                    )}
+                  </div>
+                  <div className={styles.postInformation}>
+                    <h2>{post.title}</h2>
+                    <div id={summaryId}>
+                      <p className={styles.postShop}>{post.shop?.name ?? "店舗情報なし"}</p>
+                      <ul className={styles.postTaste}>
+                        <li>濃さ {post.richness}</li>
+                        <li>苦さ {post.bitterness}</li>
+                        <li>甘さ {post.sweetness}</li>
+                      </ul>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })
           )}
         </div>
       </div>
