@@ -77,7 +77,7 @@ export default function PostEditForm({ postId, initialPost }: Props) {
 
   const handleRatingChange = (
     name: TasteAxis,
-    value: number,
+    value: number | null,
   ) => {
     setForm((prev) => ({ ...prev, [name]: value }));
     setChangedRatings(previous => ({ ...previous, [name]: value }));
@@ -134,7 +134,7 @@ export default function PostEditForm({ postId, initialPost }: Props) {
       fd.append("category", submitted.category);
       for (const { key } of tasteAxes) {
         const value = changedRatings[key];
-        if (value !== undefined) fd.append(key, String(value));
+        if (value !== undefined) fd.append(key, String(value ?? ""));
       }
       fd.append("comment", submitted.comment || "");
       fd.append("shop", submitted.shop || "");
@@ -194,7 +194,11 @@ export default function PostEditForm({ postId, initialPost }: Props) {
         bitterness={form.bitterness}
         richness={form.richness}
         sweetness={form.sweetness}
-        legacyTaste={initialPost.legacyTaste}
+        legacyTaste={{
+          bitterness: changedRatings.bitterness === undefined ? initialPost.legacyTaste.bitterness : null,
+          richness: changedRatings.richness === undefined ? initialPost.legacyTaste.richness : null,
+          sweetness: changedRatings.sweetness === undefined ? initialPost.legacyTaste.sweetness : null,
+        }}
         onChange={handleRatingChange}
       />
 

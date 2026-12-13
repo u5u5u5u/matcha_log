@@ -14,14 +14,14 @@ import {
 import styles from "./PostForm.module.scss";
 import { uploadPostImage } from "@/app/actions/blob";
 import { createPost } from "@/app/actions/posts";
-import { TASTE_MAX } from "@/lib/taste";
+import { tasteAxes, TASTE_MAX, type TasteAxis } from "@/lib/taste";
 
 const schema = z.object({
   title: z.string().min(1, "タイトルは必須です"),
   category: z.enum(["SWEET", "DRINK"]),
-  bitterness: z.number().int().min(1).max(TASTE_MAX),
-  richness: z.number().int().min(1).max(TASTE_MAX),
-  sweetness: z.number().int().min(1).max(TASTE_MAX),
+  bitterness: z.number().int().min(1).max(TASTE_MAX).nullable(),
+  richness: z.number().int().min(1).max(TASTE_MAX).nullable(),
+  sweetness: z.number().int().min(1).max(TASTE_MAX).nullable(),
   comment: z.string().optional(),
   shop: z.string().optional(),
   images: z.array(z.string()).min(1, "画像は最低1枚必要です"),
@@ -39,9 +39,9 @@ export default function PostForm({ initialForm }: Props) {
   const [form, setForm] = useState<FormData>({
     title: initialForm?.title || "",
     category: initialForm?.category || "SWEET",
-    bitterness: initialForm?.bitterness || 3,
-    richness: initialForm?.richness || 3,
-    sweetness: initialForm?.sweetness || 3,
+    bitterness: initialForm?.bitterness ?? null,
+    richness: initialForm?.richness ?? null,
+    sweetness: initialForm?.sweetness ?? null,
     comment: initialForm?.comment || "",
     shop: initialForm?.shop || "",
     images: initialForm?.images || [],
@@ -67,8 +67,8 @@ export default function PostForm({ initialForm }: Props) {
   };
 
   const handleRatingChange = (
-    name: "bitterness" | "richness" | "sweetness",
-    value: number,
+    name: TasteAxis,
+    value: number | null,
   ) => {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
@@ -104,9 +104,7 @@ export default function PostForm({ initialForm }: Props) {
       const fd = new FormData();
       fd.append("title", form.title);
       fd.append("category", form.category);
-      fd.append("bitterness", String(form.bitterness));
-      fd.append("richness", String(form.richness));
-      fd.append("sweetness", String(form.sweetness));
+      for (const { key } of tasteAxes) fd.append(key, String(form[key] ?? ""));
       fd.append("comment", form.comment || "");
       fd.append("shop", form.shop || "");
 

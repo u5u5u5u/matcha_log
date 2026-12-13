@@ -1,7 +1,10 @@
 import { z } from "zod";
-import { tasteAxes, TASTE_MAX } from "@/lib/taste";
+import { TASTE_MAX } from "@/lib/taste";
 
-const score = z.string().min(1).pipe(z.coerce.number<string>().int().min(1).max(TASTE_MAX)).optional();
+const score = z.union([
+  z.literal("").transform(() => null),
+  z.string().min(1).pipe(z.coerce.number<string>().int().min(1).max(TASTE_MAX)),
+]).optional();
 const coordinate = (minimum: number, maximum: number) =>
   z.union([
     z.literal("").transform(() => null),
@@ -23,12 +26,10 @@ const postInput = z.object({
 
 export type PostInput = z.infer<typeof postInput>;
 
-export function parsePost(form: FormData, existingUrls: string[] = [], editing = false) {
+export function parsePost(form: FormData, existingUrls: string[] = []) {
   const existingCounts = new Map<string, number>();
   for (const url of existingUrls) existingCounts.set(url, (existingCounts.get(url) ?? 0) + 1);
-  const galleryLimit = postInput.refine(data => {
-    const { urls } = data;
-    if (!editing && tasteAxes.some(({ key }) => data[key] === undefined)) return false;
+  const galleryLimit = postInput.refine(({ urls }) => {
     // Old galleries may already contain >3 images or multiple records for one URL.
     // Over the regular limit, only the owner's existing attachments can be retained.
     const added = new Set<string>();

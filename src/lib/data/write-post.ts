@@ -15,7 +15,9 @@ export async function writePost(
   const shopId = sql<string>`(select id from shops where name = ${shop} order by rowid limit 1)`;
   const values = {
     title, titleSearch: title.toLowerCase(), category, comment: comment || null, shopId: shop ? shopId : null,
-    bitternessRating: bitterness, richnessRating: richness, sweetnessRating: sweetness,
+    bitternessRating: bitterness === null ? 0 : bitterness,
+    richnessRating: richness === null ? 0 : richness,
+    sweetnessRating: sweetness === null ? 0 : sweetness,
   };
   const upsertShop = db.insert(shops).values({
     id: sql`coalesce(${shopId}, ${crypto.randomUUID()})`, name: shop, nameSearch: shop.toLowerCase(), lat: shopLat, lng: shopLng,
@@ -50,6 +52,7 @@ export async function writePost(
     const insertPost = db.insert(posts).values({
       ...values, id, userId: owner,
       bitterness: bitterness ?? 0, richness: richness ?? 0, sweetness: sweetness ?? 0,
+      bitternessRating: bitterness ?? 0, richnessRating: richness ?? 0, sweetnessRating: sweetness ?? 0,
     });
     const create = [insertPost, newImages, awardUserTitles(db, owner)] as const;
     if (shop) await db.batch([shopWrite, ...create]);

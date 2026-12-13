@@ -15,19 +15,25 @@ import { readTitles } from "../src/lib/data/titles";
 import { writePost } from "../src/lib/data/write-post";
 import * as schema from "../src/lib/db/schema";
 
-test("server post validation rejects missing scores, invalid ratings, coordinates and duplicate media", () => {
+test("server post validation distinguishes cleared ratings and omitted ratings from invalid values", () => {
   const form = new FormData();
   for (const [key, value] of Object.entries({
     title: "宇治抹茶", category: "SWEET", richness: "5", sweetness: "1", bitterness: "4", "images[]": "/abc",
   })) form.set(key, value);
   assert.equal(parsePost(form).success, true);
-  for (const [key, invalid] of [["richness", "6"], ["sweetness", "2.5"], ["bitterness", ""], ["shopLng", "181"], ["category", "OTHER"]]) {
+  for (const [key, invalid] of [["richness", "6"], ["sweetness", "2.5"], ["shopLng", "181"], ["category", "OTHER"]]) {
     const previous = form.get(key);
     form.set(key, invalid);
     assert.equal(parsePost(form).success, false);
     if (previous === null) form.delete(key);
     else form.set(key, previous);
   }
+  form.set("bitterness", "");
+  form.delete("sweetness");
+  const optional = parsePost(form);
+  assert.ok(optional.success);
+  assert.equal(optional.data.bitterness, null);
+  assert.equal(optional.data.sweetness, undefined);
   form.append("images[]", "/abc");
   assert.equal(parsePost(form).success, false);
 });
@@ -139,7 +145,7 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   const [withDuplicate] = await readPosts(db, { where: eq(posts.id, second) });
   const originalUrls = withDuplicate.images.map(image => image.url);
   for (const url of originalUrls) editForm.append("images[]", url);
-  const parsed = parsePost(editForm, originalUrls, true);
+  const parsed = parsePost(editForm, originalUrls);
   assert.equal(parsed.success, true);
   if (!parsed.success) throw new Error("Expected retained historical images to pass validation");
   await writePost(db, bob, second, parsed.data, true, withDuplicate.images);
@@ -149,12 +155,17 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   assert.equal(saved.legacyTaste.richness, 3);
   assert.equal(parsePost(editForm).success, false);
   editForm.append("images[]", `/media/post/${bob}/${crypto.randomUUID()}.png`);
-  assert.equal(parsePost(editForm, originalUrls, true).success, false);
+  assert.equal(parsePost(editForm, originalUrls).success, false);
   editForm.delete("images[]");
   for (const url of originalUrls.slice(1)) editForm.append("images[]", url);
-  const subset = parsePost(editForm, originalUrls, true);
+  editForm.set("richness", "");
+  const subset = parsePost(editForm, originalUrls);
   if (!subset.success) throw new Error("Expected removing one historical image to pass validation");
   await writePost(db, bob, second, subset.data, true, saved.images);
   const [reduced] = await readPosts(db, { where: eq(posts.id, second) });
   assert.deepEqual(reduced.images, saved.images.slice(1));
+  assert.equal(reduced.richness, null);
+  assert.equal(reduced.legacyTaste.richness, null);
+  const [original] = await db.select({ raw: posts.richness }).from(posts).where(eq(posts.id, second));
+  assert.equal(original.raw, 3);
 });
