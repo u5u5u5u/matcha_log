@@ -36,17 +36,20 @@ export default function BottomBar() {
 
   return (
     <footer className={styles.bottomBar}>
-      <nav className={styles.bottomNav}>
-        <div className={styles.circle}></div>
+      <nav aria-label="メインメニュー" className={styles.bottomNav}>
         <Link
           href="/posts"
+          aria-current={isActivePage("/posts") ? "page" : undefined}
           className={`${styles.bottomNavLink} ${
             isActivePage("/posts") ? styles.active : styles.inactive
           }`}
         >
-          <House size={38} strokeWidth={2} />
+          <House size={24} aria-hidden="true" />
+          ホーム
         </Link>
         <button
+          type="button"
+          aria-current={isActivePage("/post/new") ? "page" : undefined}
           onClick={() =>
             handleProtectedNavigation("/post/new?openImagePicker=1")
           }
@@ -54,24 +57,29 @@ export default function BottomBar() {
             isActivePage("/post/new") ? styles.active : styles.inactive
           }`}
         >
-          <Leaf size={38} strokeWidth={2} />
+          <Leaf size={24} aria-hidden="true" />
+          投稿
         </button>
         <Link
           href="/search"
-          aria-label="探す"
+          aria-current={isActivePage("/search") ? "page" : undefined}
           className={`${styles.bottomNavLink} ${
             isActivePage("/search") ? styles.active : styles.inactive
           }`}
         >
-          <Search size={38} strokeWidth={2} />
+          <Search size={24} aria-hidden="true" />
+          探す
         </Link>
         <button
+          type="button"
+          aria-current={isActivePage("/me") ? "page" : undefined}
           onClick={() => handleProtectedNavigation("/me")}
           className={`${styles.bottomNavLink} ${
             isActivePage("/me") ? styles.active : styles.inactive
           }`}
         >
-          <CircleUser size={38} strokeWidth={2} />
+          <CircleUser size={24} aria-hidden="true" />
+          マイページ
         </button>
       </nav>
     </footer>
