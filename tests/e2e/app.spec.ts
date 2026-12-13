@@ -30,8 +30,9 @@ const test = base.extend<{ watchClient: void }>({
 
 test("guest entry, protected pages and empty filtered search", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "投稿一覧へ" }).press("Enter");
   await expect(page).toHaveURL(/\/posts$/);
+  await expect(page.getByRole("heading", { name: "抹茶の投稿" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "抹茶を探す" })).toBeVisible();
   for (const path of ["/me", "/me/edit", "/post/new", "/post/test-only/edit"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login(?:\?.*)?$/);

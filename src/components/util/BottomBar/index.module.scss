@@ -1,78 +1,49 @@
 .bottomBar {
   position: fixed;
-  left: 0;
-  bottom: 0;
-  z-index: 200000000;
+  inset: auto 0 0;
+  z-index: 200;
   display: flex;
-  align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 100px;
-  background: var(--color-main);
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
   border-radius: 8px 8px 0 0;
+  background: var(--color-main);
 }
 
 .bottomNav {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 36px;
-  position: relative;
-}
-
-.circle {
-  --active-circle-gap: 8px;
-  position: absolute;
-  top: calc(anchor(top) - 14px);
-  left: calc(anchor(left) - 8px);
-  width: 70px;
-  height: 70px;
-  background: var(--color-accent);
-  box-shadow: 0 0 0 var(--active-circle-gap) var(--color-main);
-  border-radius: 50%;
-  z-index: -1;
-  position-anchor: --anchor;
-  transition: all 0.3s ease;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 430px);
 }
 
 .bottomNavLink {
-  color: #000;
-  text-decoration: none;
-  font-size: 1.1rem;
-  font-weight: 500;
-  padding: 0 8px;
-  transition: color 0.2s;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: none;
-  background: none;
-  transition: all 0.3s ease;
-}
+  gap: 4px;
+  min-height: 54px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #20270d;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
 
-.active {
-  color: #000;
-  opacity: 1;
-  transform: translateY(-30px);
-  anchor-name: --anchor;
-}
-
-.inactive {
-  color: #000;
-  opacity: 0.4;
-}
-
-.addPostButton.active,
-.addPostButton.inactive {
-  opacity: 1;
-  background: var(--color-accent);
-
-  svg {
-    opacity: 1;
+  &:focus-visible {
+    outline: 2px solid #20270d;
+    outline-offset: -2px;
   }
 }
 
-.addPostButton.inactive svg {
-  opacity: 0.4;
+.active {
+  background: var(--color-accent);
+}
+
+.inactive:hover {
+  background: rgb(255 255 255 / 32%);
 }
