@@ -3,6 +3,7 @@ import CategoryTag from "@/components/posts/CategoryTag";
 import Comment from "@/components/posts/Comment";
 import ImageGallery from "@/components/posts/ImageGallery";
 import MeetBallsMenu from "@/components/posts/MeetBallsMenu";
+import { formatTaste, tasteAxes } from "@/lib/taste";
 import type { Post } from "@/types/post";
 import Image from "next/image";
 import Link from "next/link";
@@ -14,12 +15,6 @@ interface PostCardProps {
   myId?: string;
   onUpdate?: () => void;
 }
-
-const clampScore = (score: number) =>
-  Math.min(10, Math.max(1, Math.round(score)));
-
-const scoreStyle = (score: number): CSSProperties =>
-  ({ "--score-level": clampScore(score) }) as CSSProperties;
 
 const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
   return (
@@ -70,33 +65,17 @@ const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
             店舗：{post.shop?.name || "未登録"}
           </div>
           <div className={styles.postCardScores}>
-            <p>
-              濃さ
-              <span
-                className={`${styles.scoreBadge} ${styles.richnessScore}`}
-                style={scoreStyle(post.richness)}
-              >
-                {post.richness}
-              </span>
-            </p>
-            <p>
-              苦さ
-              <span
-                className={`${styles.scoreBadge} ${styles.bitternessScore}`}
-                style={scoreStyle(post.bitterness)}
-              >
-                {post.bitterness}
-              </span>
-            </p>
-            <p>
-              甘さ
-              <span
-                className={`${styles.scoreBadge} ${styles.sweetnessScore}`}
-                style={scoreStyle(post.sweetness)}
-              >
-                {post.sweetness}
-              </span>
-            </p>
+            {tasteAxes.map(({ key, label }) => (
+              <p key={key}>
+                {label}
+                <span
+                  className={styles.scoreBadge}
+                  style={{ "--score-level": post[key] ?? 1 } as CSSProperties}
+                >
+                  {formatTaste(post[key], post.legacyTaste[key])}
+                </span>
+              </p>
+            ))}
           </div>
           {post.comment && <Comment comment={post.comment} />}
         </div>

@@ -84,10 +84,10 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   await expect(page.getByText("検索結果 1 件")).toBeVisible();
   const result = page.getByRole("link", { name: title, exact: true });
   await expect(result.getByText(shop, { exact: true })).toBeVisible();
-  await expect(result.getByText("濃さ 5", { exact: true })).toBeVisible();
+  await expect(result.getByText("濃さ 5 / 5", { exact: true })).toBeVisible();
   await result.click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await expect(page.getByText("濃さ: 5 / 苦さ: 3 / 甘さ: 3")).toBeVisible();
+  await expect(page.getByRole("list", { name: "味指数" }).getByText("濃さ 5 / 5", { exact: true })).toBeVisible();
   await expect.poll(() => page.getByAltText("thumb").evaluate(
     image => (image as HTMLImageElement).naturalWidth,
   )).toBeGreaterThan(0);

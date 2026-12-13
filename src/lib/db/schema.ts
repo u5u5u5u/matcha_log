@@ -60,6 +60,9 @@ export const posts = sqliteTable("posts", {
   shopId: text("shop_id").references(() => shops.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at"),
   updatedAt: timestamp("updated_at"),
+  bitternessRating: integer("bitterness_rating"),
+  richnessRating: integer("richness_rating"),
+  sweetnessRating: integer("sweetness_rating"),
 }, t => [
   check("post_category", sql`${t.category} IN ('SWEET','DRINK')`),
   check("post_ratings_integer", sql`typeof(${t.bitterness}) = 'integer' AND typeof(${t.richness}) = 'integer' AND typeof(${t.sweetness}) = 'integer'`),

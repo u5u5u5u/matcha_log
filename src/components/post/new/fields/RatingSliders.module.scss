@@ -1,69 +1,56 @@
 .sliderSection {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  padding: 1rem;
-  background: #fff;
+  display: grid;
+  gap: 16px;
+  padding: 16px;
   border-radius: 12px;
+  background: #fff;
+}
+
+.scaleHint {
+  color: #495057;
+  font-size: 0.85rem;
 }
 
 .sliderField {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  display: grid;
+  gap: 4px;
+}
 
-  label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    font-weight: 600;
-    font-size: 0.95rem;
-    color: #495057;
-  }
+.fieldLabel {
+  color: #37402b;
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
 .ratingContainer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-around;
-  gap: 0.35rem;
+  gap: 3px;
 }
 
 .ratingButton {
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  cursor: pointer;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
-}
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
 
-.ratingIcon {
-  transition:
-    transform 0.2s ease,
-    color 0.2s ease;
+  &:focus-visible,
+  &[aria-pressed="true"] {
+    outline: 2px solid #4f6325;
+    outline-offset: -2px;
+  }
 }
 
 .active {
-  color: var(--color-main);
+  color: #5b6c24;
 }
 
 .inactive {
-  color: #ced4da;
-}
-
-.ratingValue {
-  min-width: 2.6rem;
-  margin-left: 0.4rem;
-  text-align: center;
-  font-weight: 600;
-  font-size: 0.95rem;
-  color: var(--color-main);
-  background: #f8f9fa;
-  border-radius: 6px;
-  padding: 0.25rem 0.5rem;
+  color: #7b8470;
 }

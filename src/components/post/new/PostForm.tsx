@@ -14,13 +14,14 @@ import {
 import styles from "./PostForm.module.scss";
 import { uploadPostImage } from "@/app/actions/blob";
 import { createPost } from "@/app/actions/posts";
+import { TASTE_MAX } from "@/lib/taste";
 
 const schema = z.object({
   title: z.string().min(1, "タイトルは必須です"),
   category: z.enum(["SWEET", "DRINK"]),
-  bitterness: z.coerce.number().min(1).max(10),
-  richness: z.coerce.number().min(1).max(10),
-  sweetness: z.coerce.number().min(1).max(10),
+  bitterness: z.number().int().min(1).max(TASTE_MAX),
+  richness: z.number().int().min(1).max(TASTE_MAX),
+  sweetness: z.number().int().min(1).max(TASTE_MAX),
   comment: z.string().optional(),
   shop: z.string().optional(),
   images: z.array(z.string()).min(1, "画像は最低1枚必要です"),

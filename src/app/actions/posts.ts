@@ -57,7 +57,7 @@ async function savePost(form: FormData, editId?: string) {
   }
 
   const previous = previousImages.map(image => image.url);
-  const parsed = parsePost(form, previous);
+  const parsed = parsePost(form, previous, editId !== undefined);
   if (!parsed.success) return { error: "投稿内容・画像・評価を確認してください" };
   // Already-linked images have passed storage checks; verify only newly attached objects.
   const retained = new Set(previous);

@@ -1,6 +1,7 @@
 import { asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { AppDatabase } from "@/lib/db";
 import { images, likes, posts, shops, users } from "@/lib/db/schema";
+import { legacyPostRatings, postRatings } from "./taste";
 
 type PostQuery = {
   where?: SQL;
@@ -23,7 +24,8 @@ export function postReadQuery(db: AppDatabase, { where, take, skip = 0, viewerId
   )`.mapWith((value: string): (typeof images.$inferSelect)[] => JSON.parse(value));
   return db.select({
       id: posts.id, title: posts.title, category: posts.category, comment: posts.comment,
-      bitterness: posts.bitterness, richness: posts.richness, sweetness: posts.sweetness,
+      ...postRatings,
+      legacyTaste: legacyPostRatings,
       userId: posts.userId, shopId: posts.shopId, createdAt: posts.createdAt, updatedAt: posts.updatedAt,
       shopName: sql<string | null>`${shops.name}`.as("shop_name"),
       shopAddress: shops.address,
