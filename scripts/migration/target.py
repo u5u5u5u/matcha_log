@@ -19,8 +19,10 @@ class SQLite:
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.execute('PRAGMA secure_delete=ON')
 
-    def install(self):
-        for path in sorted((ROOT/'migrations').glob('*.sql')):
+    def install(self, migrations=None):
+        if migrations is None:
+            migrations = sorted((ROOT/'migrations').glob('*.sql'))
+        for path in migrations:
             self.db.executescript(path.read_text())
 
     def query(self, sql, params=()):

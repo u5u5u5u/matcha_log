@@ -84,6 +84,8 @@ def plan(snap, vault):
                 row['name_search'] = row['name'].lower()
             if table == 'posts':
                 row['title_search'] = row['title'].lower()
+                # NULL keeps the legacy ratings active until the post is edited.
+                row.update(bitterness_rating=None, richness_rating=None, sweetness_rating=None)
             if table == 'titles':
                 condition = row['condition']
                 rule = row['type']

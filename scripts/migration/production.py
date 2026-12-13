@@ -42,11 +42,15 @@ def sql_tokens(sql):
     return ' '.join(line.split('--', 1)[0] for line in sql.splitlines()).split()
 
 
-def verify_schema(target, *, allow_partial=False):
+def verify_schema(target, *, recorded_migrations=None):
+    full_schema = recorded_migrations is None
+    mismatch = ('production application schema differs' if full_schema else
+                'production application schema and recorded migrations disagree')
     reference = SQLite()
     try:
-        reference.install()
-        reference.query(DDL)
+        reference.install(recorded_migrations)
+        if full_schema:
+            reference.query(DDL)
         expected = {(row['type'], row['name']): row for row in schema_objects(reference)}
     finally:
         reference.db.close()
@@ -58,36 +62,29 @@ def verify_schema(target, *, allow_partial=False):
         if row['tbl_name'].startswith(('sqlite_', '_cf_')):
             continue
         key = (row['type'], row['name'])
-        require(key in expected and sql_tokens(row['sql']) == sql_tokens(expected[key]['sql']),
-                'production application schema differs')
+        require(key in expected and sql_tokens(row['sql']) == sql_tokens(expected[key]['sql']), mismatch)
         seen.add(key)
-    if not allow_partial:
+    if full_schema:
         require(seen | {('table', MARKER)} == expected.keys(), 'production application schema is incomplete')
+    else:
+        require(seen == expected.keys(), mismatch)
     return seen
 
 
 def pre_schema_install(target, probe_key=None):
     """Allow Wrangler to install missing migrations on an empty, known schema prefix."""
-    seen = verify_schema(target, allow_partial=True)
-    require(('table', MARKER) not in seen, 'production migration marker already exists; resume original cutover')
-    for kind, name in seen:
-        if kind == 'table':
-            require(not target.query(f'SELECT 1 FROM "{name}" LIMIT 1'), 'production application data already exists')
+    require(not target.query("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?", (MARKER,)),
+            'production migration marker already exists; resume original cutover')
     files = sorted((ROOT / 'migrations').glob('*.sql'))
     history = []
     if target.query("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='d1_migrations'"):
         history = [row['name'] for row in target.query('SELECT name FROM d1_migrations ORDER BY id')]
     prefix = files[:len(history)]
     require(history == [path.name for path in prefix], 'unexpected production migration history')
-    reference = SQLite()
-    try:
-        for path in prefix:
-            reference.db.executescript(path.read_text())
-        wanted = {(row['type'], row['name']) for row in schema_objects(reference)
-                  if not row['tbl_name'].startswith('sqlite_')}
-    finally:
-        reference.db.close()
-    require(seen == wanted, 'production application schema and recorded migrations disagree')
+    seen = verify_schema(target, recorded_migrations=prefix)
+    for kind, name in seen:
+        if kind == 'table':
+            require(not target.query(f'SELECT 1 FROM "{name}" LIMIT 1'), 'production application data already exists')
     keys = target.keys()
     if keys:
         require(probe_key and re.fullmatch('cutover-probe/[a-f0-9]{48}', probe_key) and keys == {probe_key}
