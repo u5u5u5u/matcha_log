@@ -10,12 +10,14 @@ export default function PostUploadImage({
   onUpload,
   maxCount = 3,
   initialUrls = [],
-  autoOpen = false,
+  disabled = false,
+  onProcessingChange,
 }: {
   onUpload: (files: File[], urls: string[]) => void;
   maxCount?: number;
   initialUrls?: string[];
-  autoOpen?: boolean;
+  disabled?: boolean;
+  onProcessingChange?: (processing: boolean) => void;
 }) {
   const [urls, setUrls] = useState<string[]>(initialUrls);
   const [files, setFiles] = useState<File[]>([]);
@@ -25,22 +27,9 @@ export default function PostUploadImage({
   const [loadedImages, setLoadedImages] = useState<Set<string>>(() => new Set(initialUrls));
   const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const hasAutoOpenedRef = useRef(false);
-
   useEffect(() => {
-    if (!autoOpen || hasAutoOpenedRef.current || initialUrls.length > 0) {
-      return;
-    }
-
-    hasAutoOpenedRef.current = true;
-    const timer = window.setTimeout(() => {
-      inputRef.current?.click();
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [autoOpen, initialUrls.length]);
+    onProcessingChange?.(isUploading);
+  }, [isUploading, onProcessingChange]);
 
   // クリーンアップ: コンポーネントのアンマウント時のみObject URLを解放
   const urlsRef = useRef<string[]>([]);
@@ -109,7 +98,7 @@ export default function PostUploadImage({
 
   // ファイルアップロード処理
   const uploadFiles = async (selectedFiles: FileList | File[]) => {
-    if (isUploading) return;
+    if (disabled || isUploading) return;
 
     setIsUploading(true);
     const fileArray = Array.from(selectedFiles);
@@ -332,6 +321,7 @@ export default function PostUploadImage({
 
   // 画像削除時の処理
   const handleRemove = (idx: number) => {
+    if (isUploading) return;
     // 削除されるURLがObject URLの場合はメモリリークを防ぐためにrevokeする
     const removedUrl = urls[idx];
     if (removedUrl && removedUrl.startsWith("blob:")) {
@@ -356,7 +346,7 @@ export default function PostUploadImage({
 
   // クリックイベントでファイル選択ダイアログを開く
   const handleClick = () => {
-    if (urls.length < maxCount && !isUploading) {
+    if (!disabled && urls.length < maxCount && !isUploading) {
       inputRef.current?.click();
     }
   };
@@ -440,6 +430,7 @@ export default function PostUploadImage({
         ref={inputRef}
         onChange={handleChange}
         multiple
+        disabled={disabled || isUploading}
         style={{ display: "none" }}
       />
 
@@ -501,7 +492,7 @@ export default function PostUploadImage({
             role="button"
             tabIndex={0}
             aria-label="画像を追加"
-            aria-disabled={isUploading}
+            aria-disabled={disabled || isUploading}
           >
             {isUploading ? (
               <div className={styles.spinner}></div>

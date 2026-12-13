@@ -62,6 +62,8 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   const previousCookies = await context.cookies();
 
   await page.goto("/post/new");
+  await expect(page.getByLabel("品名")).toBeVisible();
+  await expect(page.getByRole("button", { name: "投稿する" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({
     name: "matcha.png",
     mimeType: "image/png",
@@ -70,12 +72,12 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
       "base64",
     ),
   });
-  await page.getByLabel("タイトル").fill(title);
+  await page.getByLabel("品名").fill(title);
   await page.getByRole("button", { name: "ドリンク", exact: true }).click();
   await page.getByLabel("店舗名").fill(shop);
   await expect(page.getByRole("button", { name: "濃さ 3 / 5" })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "濃さ 5 / 5" }).click();
-  await page.getByLabel("コメント").fill("ローカル画像の検証");
+  await page.getByLabel("感想").fill("ローカル画像の検証");
   await page.getByRole("button", { name: "投稿する" }).click();
   await expect(page).toHaveURL(/\/posts$/);
   await expect(page.getByText(title, { exact: true })).toBeVisible();
@@ -113,11 +115,11 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     await expect(previews).toHaveCount(5);
     const urls = () => previews.evaluateAll(images => images.map(image => image.getAttribute("src")));
     const originals = await urls();
-    await reader.getByLabel("コメント").fill("画像を保持して本文だけ変更");
+    await reader.getByLabel("感想").fill("画像を保持して本文だけ変更");
     await reader.getByRole("button", { name: "保存", exact: true }).click();
     await expect(reader).toHaveURL(/\/posts$/);
     await reader.goto(galleryEdit);
-    await expect(reader.getByLabel("コメント")).toHaveValue("画像を保持して本文だけ変更");
+    await expect(reader.getByLabel("感想")).toHaveValue("画像を保持して本文だけ変更");
     await expect.poll(urls).toEqual(originals);
     await reader.getByRole("button", { name: "画像を削除" }).nth(1).click();
     await reader.getByRole("button", { name: "保存", exact: true }).click();
@@ -136,7 +138,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     await readerContext.close();
   }
   await page.getByRole("link", { name: "編集", exact: true }).click();
-  await page.getByLabel("タイトル").fill(title + "-更新");
+  await page.getByLabel("品名").fill(title + "-更新");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page).toHaveURL(/\/posts$/);
   await expect(page.getByText(title + "-更新", { exact: true })).toBeVisible();

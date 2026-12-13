@@ -1,45 +1,47 @@
-.container {
-  max-width: 480px;
-  margin: 40px auto;
-  padding: 32px 24px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.08);
-}
-
-.title {
-  font-size: 1.3rem;
-  font-weight: bold;
-  margin-bottom: 1.5rem;
-  text-align: center;
-}
-
 .form {
-  width: 90%;
-  display: flex;
+  display: grid;
+  gap: 12px;
+  width: min(100% - 24px, 430px);
   margin: 0 auto;
-  flex-direction: column;
-  gap: 1.2rem;
-  margin-bottom: 20px;
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff;
+
+  h1 {
+    font-size: 1.3rem;
+  }
 }
 
-.helperText {
-  margin: 0;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
-  background: #f8f9fa;
+.instructions {
   color: #495057;
   font-size: 0.9rem;
   line-height: 1.5;
 }
 
-.error {
-  color: #dc3545;
-  font-size: 0.95rem;
-  margin-bottom: 0.5rem;
-  text-align: center;
-  padding: 0.75rem;
-  background: #f8d7da;
-  border: 1px solid #f5c6cb;
+.fields {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+  padding: 0;
+  border: 0;
+}
+
+.coordinates {
+  padding: 8px 12px;
+  border: 1px solid #d4dccd;
   border-radius: 8px;
+
+  summary {
+    padding: 4px 0;
+    cursor: pointer;
+  }
+}
+
+.error {
+  padding: 12px;
+  border: 1px solid #e4a0a9;
+  border-radius: 8px;
+  background: #f8d7da;
+  color: #872a38;
+  font-size: 0.95rem;
 }

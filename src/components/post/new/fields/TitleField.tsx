@@ -13,7 +13,7 @@ export default function TitleField({ value, onChange, error }: Props) {
   return (
     <div className={styles.field}>
       <label htmlFor="title">
-        タイトル
+        品名
         <Asterisk size={12} color={"#dc3545"} />
       </label>
       <Input
