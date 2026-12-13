@@ -33,6 +33,20 @@ test("guest entry, protected pages and empty filtered search", async ({ page }) 
   await expect(page).toHaveURL(/\/posts$/);
   await expect(page.getByRole("heading", { name: "抹茶の投稿" })).toBeVisible();
   await expect(page.getByRole("link", { name: "抹茶を探す" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "メインメニュー" });
+  const highlight = () => nav.evaluate(element => {
+    const style = getComputedStyle(element, "::before");
+    return {
+      round: style.borderRadius === "50%" && style.width === style.height,
+      slides: style.transitionProperty.includes("left"),
+      left: Number.parseFloat(style.left),
+    };
+  });
+  const homeHighlight = await highlight();
+  expect(homeHighlight).toMatchObject({ round: true, slides: true });
+  await nav.getByRole("link", { name: "探す", exact: true }).click();
+  await expect(page).toHaveURL(/\/search$/);
+  await expect.poll(async () => (await highlight()).left).toBeGreaterThan(homeHighlight.left);
   for (const path of ["/me", "/me/edit", "/post/new", "/post/test-only/edit"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
