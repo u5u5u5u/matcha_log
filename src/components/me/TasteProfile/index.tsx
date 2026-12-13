@@ -1,74 +1,24 @@
-import React from "react";
+import CircularProgress from "@/components/util/CircularProgress";
+import { tasteAxes, TASTE_MAX, type TasteValues } from "@/lib/taste";
 import styles from "./index.module.scss";
-import CircularProgress from "../../util/CircularProgress";
 
-type Post = {
-  bitterness: number;
-  richness: number;
-  sweetness: number;
-};
-
-type Props = {
-  posts: Post[];
-};
-
-export default function TasteProfile({ posts }: Props) {
-  // 味覚統計情報を取得する関数
-  function getTasteStats(posts: Post[]) {
-    if (posts.length === 0) return null;
-
-    const totalBitterness = posts.reduce(
-      (sum, post) => sum + post.bitterness,
-      0
-    );
-    const totalRichness = posts.reduce((sum, post) => sum + post.richness, 0);
-    const totalSweetness = posts.reduce((sum, post) => sum + post.sweetness, 0);
-
-    return {
-      avgBitterness: (totalBitterness / posts.length).toFixed(1),
-      avgRichness: (totalRichness / posts.length).toFixed(1),
-      avgSweetness: (totalSweetness / posts.length).toFixed(1),
-    };
-  }
-
+export default function TasteProfile({ posts }: { posts: TasteValues[] }) {
   if (posts.length === 0) return null;
 
-  const tasteStats = getTasteStats(posts);
-  if (!tasteStats) return null;
-
-  const tasteData = [
-    {
-      label: "苦さ",
-      value: tasteStats.avgBitterness,
-      color: "bitter",
-    },
-    {
-      label: "濃さ",
-      value: tasteStats.avgRichness,
-      color: "rich",
-    },
-    {
-      label: "甘さ",
-      value: tasteStats.avgSweetness,
-      color: "sweet",
-    },
-  ];
-
   return (
-    <div className={styles.tasteProfile}>
-      <div className={styles.statsRow}>
-        {tasteData.map((taste) => (
-          <React.Fragment key={taste.label}>
-            <CircularProgress
-              value={parseFloat(taste.value)}
-              max={10}
-              size={80}
-              strokeWidth={8}
-              label={taste.label}
-            />
-          </React.Fragment>
-        ))}
-      </div>
+    <div className={styles.statsRow} aria-label="味指数の平均">
+      {tasteAxes.map(({ key, label }) => {
+        const values = posts.flatMap(post => {
+          const value = post[key];
+          return value === null ? [] : [value];
+        });
+        if (values.length === 0) return <span key={key}>{label} 平均なし</span>;
+        const average = values.reduce((total, value) => total + value, 0) / values.length;
+        return (
+          <CircularProgress key={key} value={Number(average.toFixed(1))}
+            max={TASTE_MAX} size={80} strokeWidth={8} label={label} />
+        );
+      })}
     </div>
   );
 }

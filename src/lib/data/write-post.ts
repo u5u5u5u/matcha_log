@@ -13,7 +13,10 @@ export async function writePost(
   const { title, category, bitterness, richness, sweetness, shop, shopLat, shopLng, comment, urls } = data;
   // Shop names are non-unique in the source. Reuse its oldest matching row without changing that constraint.
   const shopId = sql<string>`(select id from shops where name = ${shop} order by rowid limit 1)`;
-  const values = { title, titleSearch: title.toLowerCase(), category, bitterness, richness, sweetness, comment: comment || null, shopId: shop ? shopId : null };
+  const values = {
+    title, titleSearch: title.toLowerCase(), category, comment: comment || null, shopId: shop ? shopId : null,
+    bitternessRating: bitterness, richnessRating: richness, sweetnessRating: sweetness,
+  };
   const upsertShop = db.insert(shops).values({
     id: sql`coalesce(${shopId}, ${crypto.randomUUID()})`, name: shop, nameSearch: shop.toLowerCase(), lat: shopLat, lng: shopLng,
   });
@@ -44,7 +47,10 @@ export async function writePost(
     if (shop) await db.batch([shopWrite, ...replace]);
     else await db.batch([...replace]);
   } else {
-    const insertPost = db.insert(posts).values({ ...values, id, userId: owner });
+    const insertPost = db.insert(posts).values({
+      ...values, id, userId: owner,
+      bitterness: bitterness ?? 0, richness: richness ?? 0, sweetness: sweetness ?? 0,
+    });
     const create = [insertPost, newImages, awardUserTitles(db, owner)] as const;
     if (shop) await db.batch([shopWrite, ...create]);
     else await db.batch([...create]);

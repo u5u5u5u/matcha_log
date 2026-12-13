@@ -16,13 +16,14 @@ import { z } from "zod";
 import styles from "./PostEditForm.module.scss";
 import { uploadPostImage } from "@/app/actions/blob";
 import { updatePost } from "@/app/actions/posts";
+import { tasteAxes, TASTE_MAX, type TasteAxis, type TasteValues } from "@/lib/taste";
 
 const schema = z.object({
   title: z.string().min(1, "タイトルは必須です"),
   category: z.enum(["SWEET", "DRINK"]),
-  bitterness: z.coerce.number().min(1).max(10),
-  richness: z.coerce.number().min(1).max(10),
-  sweetness: z.coerce.number().min(1).max(10),
+  bitterness: z.number().int().min(1).max(TASTE_MAX).nullable(),
+  richness: z.number().int().min(1).max(TASTE_MAX).nullable(),
+  sweetness: z.number().int().min(1).max(TASTE_MAX).nullable(),
   comment: z.string().optional(),
   shop: z.string().optional(),
   shopLat: z.string().optional(),
@@ -42,9 +43,9 @@ export default function PostEditForm({ postId, initialPost }: Props) {
   const [form, setForm] = useState<FormData>({
     title: initialPost.title || "",
     category: initialPost.category || "SWEET",
-    bitterness: initialPost.bitterness || 3,
-    richness: initialPost.richness || 3,
-    sweetness: initialPost.sweetness || 3,
+    bitterness: initialPost.bitterness,
+    richness: initialPost.richness,
+    sweetness: initialPost.sweetness,
     comment: initialPost.comment || "",
     shop: initialPost.shop?.name || "",
     shopLat: initialPost.shop?.lat?.toString() || "",
@@ -52,6 +53,7 @@ export default function PostEditForm({ postId, initialPost }: Props) {
     images: initialPost.images?.map((img: { url: string }) => img.url) || [],
   });
   const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [changedRatings, setChangedRatings] = useState<Partial<TasteValues>>({});
   const [imageUrls, setImageUrls] = useState<string[]>(
     initialPost.images?.map((img: { url: string }) => img.url) || [],
   );
@@ -74,10 +76,11 @@ export default function PostEditForm({ postId, initialPost }: Props) {
   };
 
   const handleRatingChange = (
-    name: "bitterness" | "richness" | "sweetness",
+    name: TasteAxis,
     value: number,
   ) => {
     setForm((prev) => ({ ...prev, [name]: value }));
+    setChangedRatings(previous => ({ ...previous, [name]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -129,9 +132,10 @@ export default function PostEditForm({ postId, initialPost }: Props) {
       const fd = new FormData();
       fd.append("title", submitted.title);
       fd.append("category", submitted.category);
-      fd.append("bitterness", String(submitted.bitterness));
-      fd.append("richness", String(submitted.richness));
-      fd.append("sweetness", String(submitted.sweetness));
+      for (const { key } of tasteAxes) {
+        const value = changedRatings[key];
+        if (value !== undefined) fd.append(key, String(value));
+      }
       fd.append("comment", submitted.comment || "");
       fd.append("shop", submitted.shop || "");
       fd.append("shopLat", submitted.shopLat || "");
@@ -190,6 +194,7 @@ export default function PostEditForm({ postId, initialPost }: Props) {
         bitterness={form.bitterness}
         richness={form.richness}
         sweetness={form.sweetness}
+        legacyTaste={initialPost.legacyTaste}
         onChange={handleRatingChange}
       />
 

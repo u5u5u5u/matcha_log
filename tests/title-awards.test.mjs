@@ -9,7 +9,9 @@ const { getTableConfig } = require("drizzle-orm/sqlite-core");
 const { awardUserTitles } = require("../src/lib/titleUtils.ts");
 const { shops, titles, users, posts, images, follows, likes, userTitles } = require("../src/lib/db/schema.ts");
 
-const ddl = readFileSync(new URL("../migrations/0001_domain.sql", import.meta.url), "utf8");
+const ddl = ["0001_domain.sql", "0004_taste_ratings.sql"].map(file =>
+  readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"),
+).join("\n");
 function database(t) {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
@@ -41,7 +43,7 @@ test("grant SQL includes the new post atomically, preserves threshold boundaries
   const grant = () => db.prepare(sql).run(...params);
   const grants = () => db.prepare("SELECT title_id FROM user_titles WHERE user_id='u' ORDER BY title_id")
     .all().map(row => row.title_id);
-  const insert = "INSERT INTO posts(title,title_search,category,bitterness,richness,sweetness,user_id) VALUES ('tea','tea','SWEET',4,5,3,?)";
+  const insert = "INSERT INTO posts(title,title_search,category,bitterness,richness,sweetness,bitterness_rating,richness_rating,sweetness_rating,user_id) VALUES ('tea','tea','SWEET',4,5,3,4,5,3,?)";
   db.prepare(insert).run("other");
   grant();
   assert.deepEqual(grants(), []);

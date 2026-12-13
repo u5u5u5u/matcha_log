@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { tasteAxes, TASTE_MAX } from "@/lib/taste";
 
-const score = z.coerce.number().int().min(1).max(10);
+const score = z.string().min(1).pipe(z.coerce.number<string>().int().min(1).max(TASTE_MAX)).optional();
 const coordinate = (minimum: number, maximum: number) =>
   z.union([
     z.literal("").transform(() => null),
@@ -22,10 +23,12 @@ const postInput = z.object({
 
 export type PostInput = z.infer<typeof postInput>;
 
-export function parsePost(form: FormData, existingUrls: string[] = []) {
+export function parsePost(form: FormData, existingUrls: string[] = [], editing = false) {
   const existingCounts = new Map<string, number>();
   for (const url of existingUrls) existingCounts.set(url, (existingCounts.get(url) ?? 0) + 1);
-  const galleryLimit = postInput.refine(({ urls }) => {
+  const galleryLimit = postInput.refine(data => {
+    const { urls } = data;
+    if (!editing && tasteAxes.some(({ key }) => data[key] === undefined)) return false;
     // Old galleries may already contain >3 images or multiple records for one URL.
     // Over the regular limit, only the owner's existing attachments can be retained.
     const added = new Set<string>();
@@ -42,7 +45,9 @@ export function parsePost(form: FormData, existingUrls: string[] = []) {
   });
   return galleryLimit.safeParse({
     title: form.get("title"), category: form.get("category"),
-    bitterness: form.get("bitterness"), richness: form.get("richness"), sweetness: form.get("sweetness"),
+    bitterness: form.get("bitterness") ?? undefined,
+    richness: form.get("richness") ?? undefined,
+    sweetness: form.get("sweetness") ?? undefined,
     shop: form.get("shop") ?? "", shopLat: form.get("shopLat") ?? "", shopLng: form.get("shopLng") ?? "",
     comment: form.get("comment") ?? "", urls: form.getAll("images[]"),
   });

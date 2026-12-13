@@ -10,6 +10,7 @@ import { parsePost, type PostInput } from "../src/lib/data/post-input";
 import { readPosts } from "../src/lib/data/posts";
 import { readProfile } from "../src/lib/data/profiles";
 import { containsSearchTerm } from "../src/lib/data/search";
+import { postRatings } from "../src/lib/data/taste";
 import { readTitles } from "../src/lib/data/titles";
 import { writePost } from "../src/lib/data/write-post";
 import * as schema from "../src/lib/db/schema";
@@ -17,10 +18,10 @@ import * as schema from "../src/lib/db/schema";
 test("server post validation rejects missing scores, invalid ratings, coordinates and duplicate media", () => {
   const form = new FormData();
   for (const [key, value] of Object.entries({
-    title: "宇治抹茶", category: "SWEET", richness: "10", sweetness: "1", bitterness: "7", "images[]": "/abc",
+    title: "宇治抹茶", category: "SWEET", richness: "5", sweetness: "1", bitterness: "4", "images[]": "/abc",
   })) form.set(key, value);
   assert.equal(parsePost(form).success, true);
-  for (const [key, invalid] of [["richness", "11"], ["sweetness", "2.5"], ["bitterness", ""], ["shopLng", "181"], ["category", "OTHER"]]) {
+  for (const [key, invalid] of [["richness", "6"], ["sweetness", "2.5"], ["bitterness", ""], ["shopLng", "181"], ["category", "OTHER"]]) {
     const previous = form.get(key);
     form.set(key, invalid);
     assert.equal(parsePost(form).success, false);
@@ -63,12 +64,15 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   assert.equal((await find(longName + "_大阪")).length, 0);
   await db.delete(shops).where(eq(shops.id, "long-search"));
   const input: PostInput = {
-    title: "宇治 Matcha Café", category: "SWEET", bitterness: 6, sweetness: 3, richness: 10, comment: "",
+    title: "宇治 Matcha Café", category: "SWEET", bitterness: 4, sweetness: 3, richness: 5, comment: "",
     shop: "茶屋", shopLat: 0, shopLng: null, urls: [`/media/imported/${"1".repeat(64)}.jpg`, `/media/imported/${"2".repeat(64)}.jpg`],
   };
   await writePost(db, alice, postId, input, false, []);
   const second = crypto.randomUUID();
   await writePost(db, bob, second, { ...input, title: "別の品", urls: [input.urls[1]] }, false, []);
+  await db.update(posts).set({ bitterness: 7, richness: 3, sweetness: 10,
+    bitternessRating: null, richnessRating: null, sweetnessRating: null,
+  }).where(eq(posts.id, second));
   assert.equal((await db.select().from(shops)).length, 1);
   assert.equal((await db.select().from(userTitles)).length, 2);
   const collection = await readTitles(db, alice);
@@ -79,7 +83,7 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   await db.insert(likes).values({ userId: bob, postId });
   await db.insert(follows).values({ followerId: bob, followingId: alice });
   const [post] = await readPosts(db, { viewerId: bob, where: and(
-    containsSearchTerm(posts.titleSearch, "MATCHA CAFÉ"), gte(posts.richness, 9),
+    containsSearchTerm(posts.titleSearch, "MATCHA CAFÉ"), gte(postRatings.richness, 5),
     inArray(posts.shopId, db.select({ id: shops.id }).from(shops).where(containsSearchTerm(shops.nameSearch, "茶"))),
   ) });
   assert.equal(post.id, postId);
@@ -120,31 +124,35 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
     await db.insert(schema.images).values(gallery.slice(offset, offset + 25));
   }
   const [historical] = await readPosts(db, { where: eq(posts.id, second) });
+  assert.equal(historical.bitterness, 4);
+  assert.equal(historical.sweetness, 5);
+  assert.equal(historical.richness, null);
+  assert.equal(historical.legacyTaste.richness, 3);
+  assert.deepEqual((await readPosts(db, { where: gte(postRatings.richness, 1) })).map(post => post.id), [postId]);
   assert.deepEqual(historical.images.slice(1), gallery);
   assert.equal(historical.images[0].url, input.urls[1]);
   const editForm = new FormData();
   editForm.set("title", "過去の投稿を編集");
-  for (const key of ["category", "bitterness", "richness", "sweetness"] as const) {
-    editForm.set(key, String(input[key]));
-  }
+  editForm.set("category", input.category);
   // Appending identical URLs below creates distinct historical records that must retain their IDs.
   await db.insert(schema.images).values({ id: "duplicate-record", postId: second, url: gallery[5].url });
   const [withDuplicate] = await readPosts(db, { where: eq(posts.id, second) });
   const originalUrls = withDuplicate.images.map(image => image.url);
   for (const url of originalUrls) editForm.append("images[]", url);
-  const parsed = parsePost(editForm, originalUrls);
+  const parsed = parsePost(editForm, originalUrls, true);
   assert.equal(parsed.success, true);
   if (!parsed.success) throw new Error("Expected retained historical images to pass validation");
   await writePost(db, bob, second, parsed.data, true, withDuplicate.images);
   const [saved] = await readPosts(db, { where: eq(posts.id, second) });
   assert.deepEqual(saved.images, withDuplicate.images);
   assert.equal(saved.title, "過去の投稿を編集");
+  assert.equal(saved.legacyTaste.richness, 3);
   assert.equal(parsePost(editForm).success, false);
   editForm.append("images[]", `/media/post/${bob}/${crypto.randomUUID()}.png`);
-  assert.equal(parsePost(editForm, originalUrls).success, false);
+  assert.equal(parsePost(editForm, originalUrls, true).success, false);
   editForm.delete("images[]");
   for (const url of originalUrls.slice(1)) editForm.append("images[]", url);
-  const subset = parsePost(editForm, originalUrls);
+  const subset = parsePost(editForm, originalUrls, true);
   if (!subset.success) throw new Error("Expected removing one historical image to pass validation");
   await writePost(db, bob, second, subset.data, true, saved.images);
   const [reduced] = await readPosts(db, { where: eq(posts.id, second) });

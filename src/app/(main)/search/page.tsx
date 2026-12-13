@@ -5,7 +5,9 @@ import { getDb } from "@/lib/db";
 import { posts as postTable, shops } from "@/lib/db/schema";
 import { containsSearchTerm } from "@/lib/data/search";
 import { readPosts } from "@/lib/data/posts";
+import { postRatings } from "@/lib/data/taste";
 import { isHeicUrl } from "@/lib/storageUrl";
+import { formatTaste, tasteAxes, TASTE_MAX } from "@/lib/taste";
 import HeicImage from "@/components/util/HeicImage";
 import Image from "next/image";
 import Link from "next/link";
@@ -23,9 +25,9 @@ function normalizeScore(value?: string) {
   if (!value) return undefined;
 
   const parsed = Number(value);
-  if (Number.isNaN(parsed)) return undefined;
+  if (!Number.isFinite(parsed)) return undefined;
 
-  return Math.max(1, Math.min(10, parsed));
+  return Math.max(1, Math.min(TASTE_MAX, Math.round(parsed)));
 }
 
 function normalizeRange(min?: string, max?: string) {
@@ -65,19 +67,19 @@ function createRangeLabel(label: string, min?: number, max?: number) {
 
 function TasteRangeField({
   label, prefix, min, max,
-}: { label: string; prefix: string; min?: string; max?: string }) {
+}: { label: string; prefix: string; min?: number; max?: number }) {
   return (
     <fieldset className={styles.rangeField}>
-      <legend>{label}（1〜10）</legend>
+      <legend>{label}（1〜{TASTE_MAX}）</legend>
       <div className={styles.rangeInputs}>
         <label>
           下限
-          <input name={prefix + "Min"} type="number" min={1} max={10}
+          <input name={prefix + "Min"} type="number" min={1} max={TASTE_MAX}
             defaultValue={min} aria-label={label + "の下限"} />
         </label>
         <label>
           上限
-          <input name={prefix + "Max"} type="number" min={1} max={10}
+          <input name={prefix + "Max"} type="number" min={1} max={TASTE_MAX}
             defaultValue={max} aria-label={label + "の上限"} />
         </label>
       </div>
@@ -118,12 +120,12 @@ export default async function SearchPage({
   const where = and(
     textQuery ? containsSearchTerm(postTable.titleSearch, textQuery) : undefined,
     category ? eq(postTable.category, category) : undefined,
-    richnessRange.min === undefined ? undefined : gte(postTable.richness, richnessRange.min),
-    richnessRange.max === undefined ? undefined : lte(postTable.richness, richnessRange.max),
-    bitternessRange.min === undefined ? undefined : gte(postTable.bitterness, bitternessRange.min),
-    bitternessRange.max === undefined ? undefined : lte(postTable.bitterness, bitternessRange.max),
-    sweetnessRange.min === undefined ? undefined : gte(postTable.sweetness, sweetnessRange.min),
-    sweetnessRange.max === undefined ? undefined : lte(postTable.sweetness, sweetnessRange.max),
+    richnessRange.min === undefined ? undefined : gte(postRatings.richness, richnessRange.min),
+    richnessRange.max === undefined ? undefined : lte(postRatings.richness, richnessRange.max),
+    bitternessRange.min === undefined ? undefined : gte(postRatings.bitterness, bitternessRange.min),
+    bitternessRange.max === undefined ? undefined : lte(postRatings.bitterness, bitternessRange.max),
+    sweetnessRange.min === undefined ? undefined : gte(postRatings.sweetness, sweetnessRange.min),
+    sweetnessRange.max === undefined ? undefined : lte(postRatings.sweetness, sweetnessRange.max),
     shopQuery ? inArray(postTable.shopId, db.select({ id: shops.id }).from(shops)
       .where(containsSearchTerm(shops.nameSearch, shopQuery)).limit(100)) : undefined,
   );
@@ -191,9 +193,9 @@ export default async function SearchPage({
                     />
                   </label>
 
-                  <TasteRangeField label="濃さ" prefix="r" min={richnessMinValue} max={richnessMaxValue} />
-                  <TasteRangeField label="苦さ" prefix="b" min={bMin} max={bMax} />
-                  <TasteRangeField label="甘さ" prefix="s" min={sMin} max={sMax} />
+                  <TasteRangeField label="濃さ" prefix="r" {...richnessRange} />
+                  <TasteRangeField label="苦さ" prefix="b" {...bitternessRange} />
+                  <TasteRangeField label="甘さ" prefix="s" {...sweetnessRange} />
                 </div>
 
                 <div className={styles.detailActions}>
@@ -256,9 +258,9 @@ export default async function SearchPage({
                     <div id={summaryId}>
                       <p className={styles.postShop}>{post.shop?.name ?? "店舗情報なし"}</p>
                       <ul className={styles.postTaste}>
-                        <li>濃さ {post.richness}</li>
-                        <li>苦さ {post.bitterness}</li>
-                        <li>甘さ {post.sweetness}</li>
+                        {tasteAxes.map(({ key, label }) => (
+                          <li key={key}>{label} {formatTaste(post[key], post.legacyTaste[key])}</li>
+                        ))}
                       </ul>
                     </div>
                   </div>

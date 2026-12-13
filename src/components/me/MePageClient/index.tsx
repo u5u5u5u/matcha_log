@@ -6,7 +6,8 @@ import React from "react";
 import HeicImage from "../../util/HeicImage";
 import CategoryTag from "../../posts/CategoryTag";
 import ImageGallery from "../../posts/ImageGallery";
-import CircularProgress from "../../util/CircularProgress";
+import TasteMetrics from "@/components/post/TasteMetrics";
+import type { Post } from "@/types/post";
 import Modal from "../../util/Modal";
 import styles from "./index.module.scss";
 import TasteProfile from "../TasteProfile";
@@ -14,17 +15,6 @@ import TitleCollectionButton from "../TitleCollectionButton";
 import TitleDisplay from "../TitleDisplay";
 import UserList from "../UserList";
 import { deletePost } from "@/app/actions/posts";
-
-type Post = {
-  id: string;
-  title: string;
-  category: string;
-  bitterness: number; // 苦さ 1-10
-  richness: number; // 濃さ 1-10
-  sweetness: number; // 甘さ 1-10
-  images: { url: string }[];
-  shop?: { name?: string | null } | null;
-};
 
 type UserSimple = { id: string; name: string | null; iconUrl: string | null };
 
@@ -208,23 +198,7 @@ export default function PageClient({
                 <div className={styles.postCardShop}>
                   店舗：{selectedPost.shop?.name || "未登録"}
                 </div>
-                <div className={styles.tasteMetrics}>
-                  <CircularProgress
-                    value={selectedPost.bitterness}
-                    label="苦さ"
-                    size={70}
-                  />
-                  <CircularProgress
-                    value={selectedPost.richness}
-                    label="濃さ"
-                    size={70}
-                  />
-                  <CircularProgress
-                    value={selectedPost.sweetness}
-                    label="甘さ"
-                    size={70}
-                  />
-                </div>
+                <TasteMetrics post={selectedPost} className={styles.tasteMetrics} />
               </div>
             </div>
             <div className={styles.actionButtons}>
@@ -284,23 +258,7 @@ export default function PageClient({
                 <div className={styles.postCardShop}>
                   店舗：{selectedPost.shop?.name || "未登録"}
                 </div>
-                <div className={styles.tasteMetrics}>
-                  <CircularProgress
-                    value={selectedPost.bitterness}
-                    label="苦さ"
-                    size={70}
-                  />
-                  <CircularProgress
-                    value={selectedPost.richness}
-                    label="濃さ"
-                    size={70}
-                  />
-                  <CircularProgress
-                    value={selectedPost.sweetness}
-                    label="甘さ"
-                    size={70}
-                  />
-                </div>
+                <TasteMetrics post={selectedPost} className={styles.tasteMetrics} />
               </div>
             </div>
             {/* 編集・削除ボタンは表示しない */}

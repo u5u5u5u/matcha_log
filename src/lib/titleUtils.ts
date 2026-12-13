@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { AppDatabase } from "./db";
 import { newUuid, posts, titles, userTitles, utcNow } from "./db/schema";
+import { postRatings } from "./data/taste";
 
 // Run after the post INSERT in the same D1 batch. Totals include the new post.
 // Source rules do not award TASTE_BALANCE. Existing awards survive edits and deletes.
@@ -10,9 +11,9 @@ export function awardUserTitles(db: AppDatabase, userId: string) {
     FROM ${titles}
     CROSS JOIN (
       SELECT count(*) AS post_count,
-             coalesce(sum(bitterness), 0) AS bitter,
-             coalesce(sum(richness), 0) AS rich,
-             coalesce(sum(sweetness), 0) AS sweet
+             coalesce(sum(${postRatings.bitterness}), 0) AS bitter,
+             coalesce(sum(${postRatings.richness}), 0) AS rich,
+             coalesce(sum(${postRatings.sweetness}), 0) AS sweet
       FROM ${posts}
       WHERE ${posts.userId} = ${userId}
     ) AS totals

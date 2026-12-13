@@ -1,4 +1,6 @@
 "use client";
+import { formatTaste, tasteAxes } from "@/lib/taste";
+import type { Post } from "@/types/post";
 import React from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -7,18 +9,7 @@ import LikeButton from "./LikeButton";
 const MapView = dynamic(() => import("./MapView"), { ssr: false });
 
 type PostDetailClientProps = {
-  post: {
-    id: string;
-    title: string;
-    category: string;
-    richness: number;
-    bitterness: number;
-    sweetness: number;
-    comment: string | null;
-    images: { id: string; url: string }[];
-    shop?: { name: string; lat: number | null; lng: number | null } | null;
-    user?: { name: string | null } | null;
-  };
+  post: Post;
   likeCount: number;
   initialLiked: boolean;
   editable: boolean;
@@ -76,9 +67,11 @@ export default function PostDetailClient({
           </div>
         )}
       </div>
-      <div>
-        濃さ: {post.richness} / 苦さ: {post.bitterness} / 甘さ: {post.sweetness}
-      </div>
+      <ul aria-label="味指数" style={{ display: "flex", flexWrap: "wrap", gap: 12, listStyle: "none" }}>
+        {tasteAxes.map(({ key, label }) => (
+          <li key={key}>{label} {formatTaste(post[key], post.legacyTaste[key])}</li>
+        ))}
+      </ul>
       <div style={{ margin: "12px 0" }}>
         コメント:{" "}
         {post.comment
