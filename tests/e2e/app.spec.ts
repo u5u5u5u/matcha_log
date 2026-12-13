@@ -39,7 +39,8 @@ test("guest entry, protected pages and empty filtered search", async ({ page }) 
   }
   await page.getByRole("link", { name: "パスワードをお忘れですか？" }).click();
   await expect(page.getByRole("button", { name: "リセットメールを送信" })).toBeVisible();
-  await page.goto("/search");
+  await page.getByRole("link", { name: "探す", exact: true }).click();
+  await expect(page).toHaveURL(/\/search$/);
   await page.locator('input[name="q"]').fill("存在しない投稿-" + randomUUID());
   await page.getByText("詳細フィルター", { exact: true }).click();
   await page.getByLabel("カテゴリ").selectOption("DRINK");
