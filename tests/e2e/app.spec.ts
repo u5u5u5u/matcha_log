@@ -42,9 +42,10 @@ test("guest entry, protected pages and empty filtered search", async ({ page }) 
   await expect(page.getByRole("button", { name: "リセットメールを送信" })).toBeVisible();
   await page.getByRole("link", { name: "探す", exact: true }).click();
   await expect(page).toHaveURL(/\/search$/);
-  await page.locator('input[name="q"]').fill("存在しない投稿-" + randomUUID());
-  await page.getByText("詳細フィルター", { exact: true }).click();
-  await page.getByLabel("カテゴリ").selectOption("DRINK");
+  await page.getByRole("searchbox", { name: "品名で検索" }).fill("存在しない投稿-" + randomUUID());
+  await page.getByRole("radio", { name: "ドリンク" }).check();
+  await page.getByText("店舗・味で絞り込む", { exact: true }).click();
+  await page.getByLabel("濃さの下限").fill("1");
   await page.locator("details").getByRole("button", { name: "検索する" }).click();
   await expect(page.getByText("該当する投稿がありません。")).toBeVisible();
   await expect(page.getByText("検索結果 0 件")).toBeVisible();
