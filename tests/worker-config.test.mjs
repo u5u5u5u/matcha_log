@@ -47,9 +47,12 @@ function cloudflare(state = {}) {
     if (path === "/d1/database/" + productionDatabase) return ok({ name: state.prodName ?? prod, uuid: productionDatabase });
     if (path === "/d1/database/" + stagingDatabase) return ok({ name: staging, uuid: stagingDatabase });
     if (path === "/r2/buckets/" + prodBucket) return ok({ name: state.bucket ?? prodBucket });
-    if (path === "/r2/buckets/" + stageBucket + "/objects") {
-      assert.equal(url.searchParams.get("per_page"), "1");
-      return ok([]);
+    if (path === "/r2/buckets/" + stageBucket) return ok({ name: stageBucket });
+    if (path === "/workers/scripts/matcha-log-staging/settings") {
+      return ok({ bindings: [
+        { name: "DB", type: "d1", database_id: state.boundDatabase ?? stagingDatabase },
+        { name: "MEDIA", type: "r2_bucket", bucket_name: state.boundBucket ?? stageBucket },
+      ] });
     }
     if (path.endsWith("/domains/managed")) return ok({ enabled: state.public ?? false });
     if (path.endsWith("/domains/custom")) return ok({ domains: state.domains ?? [] });
@@ -162,13 +165,19 @@ test("staging refuses multi-recipient/header injection and unrelated resources",
 });
 
 test("staging CI is pinned to workshop storage when that resource set is selected", async () => {
-  const env = { ...stagedEnv, MATCHA_STAGING_RESOURCES: "workshop" };
-  const config = await stagingConfig(local, env, cloudflare({ workshop: true }).fetchApi);
+  const env = { ...stagedEnv, MATCHA_STAGING_RESOURCES: "workshop", MATCHA_STAGING_VERIFY_BINDINGS: "1" };
+  const { fetchApi, calls } = cloudflare({ workshop: true });
+  const config = await stagingConfig(local, env, fetchApi);
   assert.equal(config.name, "matcha-log-staging");
   assert.equal(config.d1_databases[0].database_name, "matcha-log-workshop-staging");
   assert.equal(config.r2_buckets[0].bucket_name, "matcha-log-workshop-media-staging");
   assert.equal(config.routes, undefined);
+  assert.ok(calls.includes("/workers/scripts/matcha-log-staging/settings"));
+  assert.ok(calls.every(path => !path.startsWith("/r2/")));
   await assert.rejects(stagingConfig(local, env, cloudflare().fetchApi));
+  for (const change of [{ boundDatabase: productionDatabase }, { boundBucket: "matcha-log-media-production" }]) {
+    await assert.rejects(stagingConfig(local, env, cloudflare({ workshop: true, ...change }).fetchApi), /identity/);
+  }
   await assert.rejects(stagingConfig(local, { ...env, MATCHA_STAGING_RESOURCES: "production" }, cloudflare().fetchApi),
     /Unknown MATCHA_STAGING_RESOURCES/);
 });

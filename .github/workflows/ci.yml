@@ -60,6 +60,7 @@ jobs:
           MATCHA_STAGING_D1_ID: ${{ vars.MATCHA_STAGING_D1_ID }}
           MATCHA_STAGING_ORIGIN: ${{ vars.MATCHA_STAGING_ORIGIN }}
           MATCHA_STAGING_RESOURCES: workshop
+          MATCHA_STAGING_VERIFY_BINDINGS: "1"
           MATCHA_STAGING_EMAIL: ${{ vars.MATCHA_STAGING_EMAIL }}
           EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER }}
           EMAIL_FROM: ${{ vars.EMAIL_FROM }}

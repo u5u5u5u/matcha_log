@@ -35,13 +35,20 @@ export async function stagingConfig(local, env, fetchApi = fetch) {
     else config.send_email = [{ name: "EMAIL", destination_address: recipient, allowed_sender_addresses: [sender] }];
   }
   const api = accountClient(account, env.CLOUDFLARE_API_TOKEN, fetchApi);
-  const [db, workersDev, mediaObjects] = await Promise.all([
+  const verifyBindings = env.MATCHA_STAGING_VERIFY_BINDINGS === "1";
+  const storagePath = verifyBindings ? "/workers/scripts/" + name + "/settings" : "/r2/buckets/" + bucket;
+  const [db, workersDev, storage] = await Promise.all([
     api("/d1/database/" + databaseId),
     api("/workers/subdomain"),
-    // Verify this bucket using a token with read access to this bucket alone.
-    api("/r2/buckets/" + bucket + "/objects?per_page=1"),
+    api(storagePath),
   ]);
-  check(db.name === database && db.uuid === databaseId && Array.isArray(mediaObjects) &&
+  const storageMatches = verifyBindings
+    ? Array.isArray(storage.bindings) &&
+      storage.bindings.some(binding => binding.name === "DB" && binding.type === "d1" &&
+        (binding.database_id ?? binding.id) === databaseId) &&
+      storage.bindings.some(binding => binding.name === "MEDIA" && binding.type === "r2_bucket" && binding.bucket_name === bucket)
+    : storage.name === bucket;
+  check(db.name === database && db.uuid === databaseId && storageMatches &&
     origin === "https://" + name + "." + workersDev.subdomain + ".workers.dev", "Staging resource identity mismatch.");
   return config;
 }
