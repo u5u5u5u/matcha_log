@@ -161,8 +161,8 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
 
   const params = new URLSearchParams({ q: title, cat: "DRINK", shop, rMin: "5", rMax: "5" });
   await page.goto("/search?" + params);
-  await page.getByLabel("都道府県", { exact: true }).selectOption("福岡県");
-  await page.getByLabel("市区町村", { exact: true }).selectOption("飯塚市");
+  await page.locator('select[name="pref"]').selectOption("福岡県");
+  await page.locator('select[name="city"]').selectOption("飯塚市");
   await page.locator("details").getByRole("button", { name: "検索する" }).click();
   await expect(page).toHaveURL(/city=/);
   await expect(page.getByText("検索結果 1 件")).toBeVisible();
