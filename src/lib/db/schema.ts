@@ -21,7 +21,14 @@ export const shops = sqliteTable("shops", {
   address: text("address"),
   lat: real("lat"),
   lng: real("lng"),
-}, t => [index("idx_shops_name").on(t.name)]);
+  prefecture: text("prefecture"),
+  municipality: text("municipality"),
+  geoapifyId: text("geoapify_id"),
+}, t => [
+  index("idx_shops_name").on(t.name),
+  index("idx_shops_region").on(t.prefecture, t.municipality),
+  uniqueIndex("uq_shops_geoapify_id").on(t.geoapifyId),
+]);
 
 export const titles = sqliteTable("titles", {
   id: id(),

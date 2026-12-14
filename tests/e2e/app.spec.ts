@@ -85,7 +85,7 @@ test("feed and filtered search append their next page and restore the position a
   await expect.poll(() => page.evaluate(y => Math.abs(window.scrollY - y), feedY)).toBeLessThan(24);
 
   const params = new URLSearchParams({
-    q: "ページ送り用", cat: "DRINK", shop: "ページ送り茶房", rMin: "4",
+    q: "ページ送り用", cat: "DRINK", shop: "ページ送り茶房", rMin: "4", pref: "福岡県", city: "飯塚市",
   });
   await page.goto("/search?" + params);
   const results = page.getByRole("link", { name: /ページ送り用抹茶/ });
@@ -143,7 +143,12 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     image => (image as HTMLImageElement).naturalWidth,
   )).toBeGreaterThan(0);
   await page.getByRole("button", { name: "ドリンク", exact: true }).click();
+  await page.getByRole("button", { name: /場所を追加/ }).click();
+  await page.getByRole("button", { name: "店名だけで記録" }).click();
   await page.getByLabel("店舗名").fill(shop);
+  await page.getByLabel("都道府県（任意）").selectOption("福岡県");
+  await page.getByLabel("市区町村（任意）").fill("飯塚市");
+  await page.getByRole("button", { name: "この店名を使う" }).click();
   await expect(page.getByRole("button", { name: "濃さ 3", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "濃さ 5", exact: true }).click();
   await page.getByLabel("感想").fill("ローカル画像の検証");
@@ -156,12 +161,20 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
 
   const params = new URLSearchParams({ q: title, cat: "DRINK", shop, rMin: "5", rMax: "5" });
   await page.goto("/search?" + params);
+  await page.getByLabel("都道府県", { exact: true }).selectOption("福岡県");
+  await page.getByLabel("市区町村", { exact: true }).selectOption("飯塚市");
+  await page.locator("details").getByRole("button", { name: "検索する" }).click();
+  await expect(page).toHaveURL(/city=/);
   await expect(page.getByText("検索結果 1 件")).toBeVisible();
   const result = page.getByRole("link", { name: title, exact: true });
   await expect(result.getByText(shop, { exact: true })).toBeVisible();
+  await expect(result.getByText("福岡県 飯塚市", { exact: true })).toBeVisible();
   await expect(result.getByText("濃さ 5", { exact: true })).toBeVisible();
   await result.click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  const mapLink = page.getByRole("link", { name: "Google マップで店舗を探す" });
+  const mapUrl = new URL((await mapLink.getAttribute("href"))!);
+  expect(mapUrl.searchParams.get("query")).toBe("福岡県 飯塚市 " + shop);
   await expect(page.getByRole("list", { name: "味指数" }).getByText("濃さ 5", { exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "味指数" }).getByText("苦さ 未評価", { exact: true })).toBeVisible();
   await expect.poll(() => page.getByAltText("thumb").evaluate(
@@ -188,11 +201,16 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     await expect(previews).toHaveCount(5);
     const urls = () => previews.evaluateAll(images => images.map(image => image.getAttribute("src")));
     const originals = await urls();
+    await reader.getByRole("button", { name: /場所を追加/ }).click();
+    await reader.getByRole("searchbox", { name: "場所を検索" }).fill("ページ送り茶房");
+    await expect(reader.getByRole("button", { name: /ページ送り茶房.*福岡県飯塚市/ })).toBeVisible();
+    await reader.getByRole("button", { name: /ページ送り茶房.*東京都新宿区/ }).click();
     await reader.getByLabel("感想").fill("画像を保持して本文だけ変更");
     await reader.getByRole("button", { name: "保存", exact: true }).click();
     await expect(reader).toHaveURL(/\/posts$/);
     await reader.goto(galleryEdit);
     await expect(reader.getByLabel("感想")).toHaveValue("画像を保持して本文だけ変更");
+    await expect(reader.getByRole("button", { name: /ページ送り茶房.*東京都新宿区/ })).toBeVisible();
     await expect.poll(urls).toEqual(originals);
     await reader.getByRole("button", { name: "画像を削除" }).nth(1).click();
     await reader.getByRole("button", { name: "保存", exact: true }).click();

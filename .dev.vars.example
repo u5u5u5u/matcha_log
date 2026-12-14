@@ -2,6 +2,8 @@
 BETTER_AUTH_SECRET=
 # next dev listens on :3000; use :8787 when running pnpm preview.
 BETTER_AUTH_URL=http://localhost:8787
+# Optional Geoapify key for finding shops outside the local database.
+GEOAPIFY_API_KEY=
 # Set only a test mailbox you control when configuring email delivery.
 RESET_EMAIL_ALLOWLIST=
 EMAIL_FROM=

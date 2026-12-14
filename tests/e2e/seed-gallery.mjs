@@ -38,15 +38,17 @@ try {
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO users(id, email, name)
       VALUES ('pagination-author', 'pagination@example.test', 'ページ送り検証')`),
-    env.DB.prepare(`INSERT INTO shops(id, name, name_search)
-      VALUES ('pagination-shop', 'ページ送り茶房', 'ページ送り茶房')`),
+    env.DB.prepare(`INSERT INTO shops(id, name, name_search, address, prefecture, municipality)
+      VALUES ('pagination-shop', 'ページ送り茶房', 'ページ送り茶房', '福岡県飯塚市 テスト住所1', '福岡県', '飯塚市'),
+             ('pagination-shop-tokyo', 'ページ送り茶房', 'ページ送り茶房', '東京都新宿区 テスト住所2', '東京都', '新宿区')`),
     env.DB.prepare(`
-      WITH RECURSIVE sequence(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM sequence WHERE n < 27)
+      WITH RECURSIVE sequence(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM sequence WHERE n < 28)
       INSERT INTO posts(id, title, title_search, category, bitterness, richness, sweetness, user_id, shop_id, created_at)
       SELECT printf('pagination-%02d', n), printf('ページ送り用抹茶 %02d', n), printf('ページ送り用抹茶 %02d', n),
         CASE WHEN n = 4 THEN 'SWEET' ELSE 'DRINK' END,
         3, CASE WHEN n = 22 THEN 2 ELSE 4 END, 3,
-        'pagination-author', 'pagination-shop', '2020-01-01T00:00:00.000000Z'
+        'pagination-author', CASE WHEN n = 28 THEN 'pagination-shop-tokyo' ELSE 'pagination-shop' END,
+        '2020-01-01T00:00:00.000000Z'
       FROM sequence
     `),
   ]);

@@ -5,12 +5,15 @@ import { getDb, type AppDatabase } from "@/lib/db";
 import { posts as postTable, shops } from "@/lib/db/schema";
 import { containsSearchTerm } from "@/lib/data/search";
 import { readPostPage } from "@/lib/data/posts";
+import { readPostedRegions } from "@/lib/data/places";
 import { postRatings } from "@/lib/data/taste";
+import { prefectures, regionLabel } from "@/lib/places";
 import { TASTE_MAX } from "@/lib/taste";
 import type { PostCursor } from "@/types/post";
 import Link from "next/link";
 import React from "react";
 import SearchResults from "./SearchResults";
+import RegionFilter from "./RegionFilter";
 import styles from "./page.module.scss";
 
 type Category = "SWEET" | "DRINK";
@@ -18,6 +21,8 @@ type TasteRange = { min?: number; max?: number };
 type SearchFilters = {
   textQuery?: string;
   shopQuery?: string;
+  prefecture?: string;
+  municipality?: string;
   category?: Category;
   richnessRange: TasteRange;
   bitternessRange: TasteRange;
@@ -27,8 +32,13 @@ type SearchFilters = {
 const searchPageSize = 20;
 
 function searchWhere(db: AppDatabase, {
-  textQuery, shopQuery, category, richnessRange, bitternessRange, sweetnessRange,
+  textQuery, shopQuery, prefecture, municipality, category, richnessRange, bitternessRange, sweetnessRange,
 }: SearchFilters) {
+  const shopWhere = and(
+    shopQuery ? containsSearchTerm(shops.nameSearch, shopQuery) : undefined,
+    prefecture ? eq(shops.prefecture, prefecture) : undefined,
+    municipality ? eq(shops.municipality, municipality) : undefined,
+  );
   return and(
     textQuery ? containsSearchTerm(postTable.titleSearch, textQuery) : undefined,
     category ? eq(postTable.category, category) : undefined,
@@ -38,8 +48,7 @@ function searchWhere(db: AppDatabase, {
     bitternessRange.max === undefined ? undefined : lte(postRatings.bitterness, bitternessRange.max),
     sweetnessRange.min === undefined ? undefined : gte(postRatings.sweetness, sweetnessRange.min),
     sweetnessRange.max === undefined ? undefined : lte(postRatings.sweetness, sweetnessRange.max),
-    shopQuery ? inArray(postTable.shopId, db.select({ id: shops.id }).from(shops)
-      .where(containsSearchTerm(shops.nameSearch, shopQuery))) : undefined,
+    shopWhere ? inArray(postTable.shopId, db.select({ id: shops.id }).from(shops).where(shopWhere)) : undefined,
   );
 }
 
@@ -121,6 +130,8 @@ export default async function SearchPage({
     q?: string;
     cat?: Category;
     shop?: string;
+    pref?: string;
+    city?: string;
     min?: string;
     max?: string;
     rMin?: string;
@@ -131,11 +142,13 @@ export default async function SearchPage({
     sMax?: string;
   }>;
 }) {
-  const { q, cat, shop, min, max, rMin, rMax, bMin, bMax, sMin, sMax } =
+  const { q, cat, shop, pref, city, min, max, rMin, rMax, bMin, bMax, sMin, sMax } =
     (await searchParams) || {};
 
   const textQuery = normalizeTextParam(q);
   const shopQuery = normalizeTextParam(shop);
+  const prefecture = prefectures.find(value => value === pref);
+  const municipality = prefecture ? normalizeTextParam(city)?.slice(0, 80) : undefined;
   const category = cat === "SWEET" || cat === "DRINK" ? cat : undefined;
   const richnessMinValue = rMin ?? min;
   const richnessMaxValue = rMax ?? max;
@@ -143,13 +156,14 @@ export default async function SearchPage({
   const bitternessRange = normalizeRange(bMin, bMax);
   const sweetnessRange = normalizeRange(sMin, sMax);
 
-  const filters = { textQuery, shopQuery, category, richnessRange, bitternessRange, sweetnessRange };
+  const filters = { textQuery, shopQuery, prefecture, municipality, category, richnessRange, bitternessRange, sweetnessRange };
   const viewKey = `search:${JSON.stringify(filters)}`;
   const db = await getDb();
   const where = searchWhere(db, filters);
-  const [firstPage, total] = await Promise.all([
+  const [firstPage, total, regions] = await Promise.all([
     readPostPage(db, { where, take: searchPageSize }),
     db.$count(postTable, where),
+    readPostedRegions(db),
   ]);
 
   async function loadMoreAction(after: PostCursor) {
@@ -168,9 +182,11 @@ export default async function SearchPage({
     createRangeLabel("苦さ", bitternessRange.min, bitternessRange.max),
     createRangeLabel("甘さ", sweetnessRange.min, sweetnessRange.max),
   ].filter((label): label is string => Boolean(label));
-  const activeFilterLabels = category
-    ? [`カテゴリ: ${category === "SWEET" ? "スイーツ" : "ドリンク"}`, ...detailFilterLabels]
-    : detailFilterLabels;
+  const activeFilterLabels = [
+    ...(category ? [`カテゴリ: ${category === "SWEET" ? "スイーツ" : "ドリンク"}`] : []),
+    ...(prefecture ? [regionLabel({ prefecture, municipality: municipality ?? null })] : []),
+    ...detailFilterLabels,
+  ];
   const hasDetailFilter = detailFilterLabels.length > 0;
 
   return (
@@ -204,6 +220,7 @@ export default async function SearchPage({
                 ))}
               </div>
             </fieldset>
+            <RegionFilter key={viewKey} prefecture={prefecture ?? null} municipality={municipality ?? null} regions={regions} />
             <details className={styles.detailAccordion} open={hasDetailFilter}>
               <summary className={styles.detailSummary}>
                 店舗・味で絞り込む

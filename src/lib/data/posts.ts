@@ -32,6 +32,9 @@ export function postReadQuery(db: AppDatabase, { where, take, skip = 0, viewerId
       shopAddress: shops.address,
       shopLat: shops.lat,
       shopLng: shops.lng,
+      shopPrefecture: shops.prefecture,
+      shopMunicipality: shops.municipality,
+      geoapifyId: shops.geoapifyId,
       userName: sql<string | null>`${users.name}`.as("user_name"),
       userIconUrl: users.iconUrl,
       likeCount: sql<number>`${db.$count(likes, eq(likes.postId, posts.id))}`.mapWith(Number).as("like_count"),
@@ -44,11 +47,16 @@ export function postReadQuery(db: AppDatabase, { where, take, skip = 0, viewerId
 
 export async function readPosts(db: AppDatabase, options: PostQuery = {}) {
   const rows = await postReadQuery(db, options);
-  return rows.map(({ shopName, shopAddress, shopLat, shopLng, userName, userIconUrl, ...post }) => ({
+  return rows.map(({
+    shopName, shopAddress, shopLat, shopLng, shopPrefecture, shopMunicipality, geoapifyId,
+    userName, userIconUrl, ...post
+  }) => ({
     ...post,
     user: { id: post.userId, name: userName, iconUrl: userIconUrl },
     shop: post.shopId !== null && shopName !== null
-      ? { id: post.shopId, name: shopName, address: shopAddress, lat: shopLat, lng: shopLng } : null,
+      ? { id: post.shopId, name: shopName, address: shopAddress, lat: shopLat, lng: shopLng,
+        prefecture: shopPrefecture, municipality: shopMunicipality, geoapifyId }
+      : null,
   }));
 }
 

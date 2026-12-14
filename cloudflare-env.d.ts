@@ -8,6 +8,7 @@ interface CloudflareEnv {
   APP_ENV: "development" | "staging" | "production";
   BETTER_AUTH_URL: string;
   BETTER_AUTH_SECRET: string;
+  GEOAPIFY_API_KEY?: string;
   EMAIL_PROVIDER?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;

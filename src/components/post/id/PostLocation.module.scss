@@ -1,0 +1,39 @@
+.location {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #ccd8c2;
+  border-radius: 12px;
+  background: #f8faef;
+  color: #31452b;
+}
+
+.shop {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+
+  svg { flex: 0 0 auto; }
+  h3 { font-size: 1rem; }
+  p { font-size: 0.88rem; }
+}
+
+.mapLink {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  color: #384e29;
+  font-weight: 700;
+
+  &:hover { text-decoration: underline; }
+}
+
+.attribution {
+  color: #56624d;
+  font-size: 0.78rem;
+
+  a { text-decoration: underline; }
+}
