@@ -97,8 +97,8 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   )).toBeGreaterThan(0);
   await page.getByRole("button", { name: "ドリンク", exact: true }).click();
   await page.getByLabel("店舗名").fill(shop);
-  await expect(page.getByRole("button", { name: "濃さ 3 / 5" })).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "濃さ 5 / 5" }).click();
+  await expect(page.getByRole("button", { name: "濃さ 3", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "濃さ 5", exact: true }).click();
   await page.getByLabel("感想").fill("ローカル画像の検証");
   await page.getByRole("button", { name: "投稿する" }).click();
   await expect(page).toHaveURL(/\/posts$/);
@@ -112,10 +112,10 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   await expect(page.getByText("検索結果 1 件")).toBeVisible();
   const result = page.getByRole("link", { name: title, exact: true });
   await expect(result.getByText(shop, { exact: true })).toBeVisible();
-  await expect(result.getByText("濃さ 5 / 5", { exact: true })).toBeVisible();
+  await expect(result.getByText("濃さ 5", { exact: true })).toBeVisible();
   await result.click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await expect(page.getByRole("list", { name: "味指数" }).getByText("濃さ 5 / 5", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "味指数" }).getByText("濃さ 5", { exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "味指数" }).getByText("苦さ 未評価", { exact: true })).toBeVisible();
   await expect.poll(() => page.getByAltText("thumb").evaluate(
     image => (image as HTMLImageElement).naturalWidth,
@@ -136,7 +136,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
 
     const galleryEdit = "/post/legacy-gallery-" + testInfo.project.name + "/edit";
     await reader.goto(galleryEdit);
-    await expect(reader.getByRole("button", { name: "濃さ 3 / 5", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(reader.getByRole("button", { name: "濃さ 3", exact: true })).toHaveAttribute("aria-pressed", "true");
     const previews = reader.getByAltText("preview", { exact: true });
     await expect(previews).toHaveCount(5);
     const urls = () => previews.evaluateAll(images => images.map(image => image.getAttribute("src")));

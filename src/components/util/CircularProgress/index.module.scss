@@ -18,27 +18,14 @@
   stroke: var(--color-main);
 }
 
-.content {
+.value {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  font-weight: 600;
   color: #374151;
-}
-
-.value {
   font-size: 1.2rem;
   font-weight: 700;
-}
-
-.max {
-  font-size: 0.8rem;
-  color: #6b7280;
-  margin-left: 1px;
 }
 
 .label {

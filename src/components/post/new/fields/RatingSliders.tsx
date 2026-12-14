@@ -25,7 +25,7 @@ export default function RatingSliders({ onChange, ...taste }: Props) {
                     type="button"
                     className={styles.ratingButton}
                     onClick={() => onChange(key, level)}
-                    aria-label={label + " " + level + " / " + TASTE_MAX}
+                    aria-label={`${label} ${formatTaste(level)}`}
                     aria-pressed={level === value}
                   >
                     <Leaf aria-hidden="true" className={active ? styles.active : styles.inactive}

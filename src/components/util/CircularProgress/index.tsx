@@ -2,7 +2,7 @@
 import styles from "./index.module.scss";
 
 type Props = {
-  value: number; // 1-10の値
+  value: number;
   max?: number; // 最大値（デフォルト10）
   size?: number; // サイズ（デフォルト60px）
   strokeWidth?: number; // 線の太さ（デフォルト4）
@@ -42,10 +42,7 @@ export default function CircularProgress({
           strokeDashoffset={offset}
         />
       </svg>
-      <div className={styles.content}>
-        <span className={styles.value}>{value}</span>
-        <span className={styles.max}>/{max}</span>
-      </div>
+      <span className={styles.value}>{value}</span>
       {label && <div className={styles.label}>{label}</div>}
     </div>
   );
