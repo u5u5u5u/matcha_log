@@ -132,9 +132,8 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   const [historical] = await readPosts(db, { where: eq(posts.id, second) });
   assert.equal(historical.bitterness, 4);
   assert.equal(historical.sweetness, 5);
-  assert.equal(historical.richness, null);
-  assert.equal(historical.legacyTaste.richness, 3);
-  assert.deepEqual((await readPosts(db, { where: gte(postRatings.richness, 1) })).map(post => post.id), [postId]);
+  assert.equal(historical.richness, 3);
+  assert.deepEqual((await readPosts(db, { where: eq(postRatings.richness, 3) })).map(post => post.id), [second]);
   assert.deepEqual(historical.images.slice(1), gallery);
   assert.equal(historical.images[0].url, input.urls[1]);
   const editForm = new FormData();
@@ -152,7 +151,7 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   const [saved] = await readPosts(db, { where: eq(posts.id, second) });
   assert.deepEqual(saved.images, withDuplicate.images);
   assert.equal(saved.title, "過去の投稿を編集");
-  assert.equal(saved.legacyTaste.richness, 3);
+  assert.equal(saved.richness, 3);
   assert.equal(parsePost(editForm).success, false);
   editForm.append("images[]", `/media/post/${bob}/${crypto.randomUUID()}.png`);
   assert.equal(parsePost(editForm, originalUrls).success, false);
@@ -165,7 +164,6 @@ test("D1 post batches, owner restrictions and public reads preserve relationship
   const [reduced] = await readPosts(db, { where: eq(posts.id, second) });
   assert.deepEqual(reduced.images, saved.images.slice(1));
   assert.equal(reduced.richness, null);
-  assert.equal(reduced.legacyTaste.richness, null);
   const [original] = await db.select({ raw: posts.richness }).from(posts).where(eq(posts.id, second));
   assert.equal(original.raw, 3);
 });

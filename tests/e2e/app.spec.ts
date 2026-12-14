@@ -136,6 +136,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
 
     const galleryEdit = "/post/legacy-gallery-" + testInfo.project.name + "/edit";
     await reader.goto(galleryEdit);
+    await expect(reader.getByRole("button", { name: "濃さ 3 / 5", exact: true })).toHaveAttribute("aria-pressed", "true");
     const previews = reader.getByAltText("preview", { exact: true });
     await expect(previews).toHaveCount(5);
     const urls = () => previews.evaluateAll(images => images.map(image => image.getAttribute("src")));

@@ -61,21 +61,26 @@ test("grant SQL includes the new post atomically, preserves threshold boundaries
   grant();
   assert.deepEqual(grants(), ["above","bitter","count","later","rich","sweet"]);
 });
-test("taste queries distinguish a selected three, a legacy three, and an unrated axis", t => {
-  const { legacyPostRatings, postRatings } = require("../src/lib/data/taste.ts");
+test("taste queries include original five-point values and preserve unrated axes", t => {
+  const { postRatings } = require("../src/lib/data/taste.ts");
   const { gte } = require("drizzle-orm");
   const db = database(t);
   db.exec("INSERT INTO users(id,email) VALUES('u','u@example.test')");
   const add = db.prepare("INSERT INTO posts(id,title,title_search,category,bitterness,richness,sweetness,richness_rating,user_id) VALUES (?,? ,?,'SWEET',3,?,3,?,'u')");
-  for (const [id, raw, rating] of [["selected", 3, 3], ["legacy", 3, null], ["unrated", 3, 0], ["ten", 7, null]]) {
+  for (const [id, raw, rating] of [
+    ["old-one", 1, null], ["old-three", 3, null], ["old-five", 5, null],
+    ["selected", 8, 3], ["ten", 7, null], ["unrated", 3, 0], ["zero", 0, null],
+  ]) {
     add.run(id, id, id, raw, rating);
   }
-  const query = drizzle({}).select({ id: posts.id, rating: postRatings.richness.as("rating"),
-    legacy: legacyPostRatings.richness.as("legacy") }).from(posts).orderBy(posts.id);
-  const rows = db.prepare(query.toSQL().sql).all().map(row => [row.id, row.rating, row.legacy]);
-  assert.deepEqual(rows, [["legacy", null, 3], ["selected", 3, null], ["ten", 4, null], ["unrated", null, null]]);
+  const query = drizzle({}).select({ id: posts.id, rating: postRatings.richness.as("rating") }).from(posts).orderBy(posts.id);
+  const rows = db.prepare(query.toSQL().sql).all().map(row => [row.id, row.rating]);
+  assert.deepEqual(rows, [
+    ["old-five", 5], ["old-one", 1], ["old-three", 3], ["selected", 3],
+    ["ten", 4], ["unrated", null], ["zero", null],
+  ]);
   const { sql, params } = query.where(gte(postRatings.richness, 1)).toSQL();
-  assert.deepEqual(db.prepare(sql).all(...params).map(row => row.id), ["selected", "ten"]);
+  assert.deepEqual(db.prepare(sql).all(...params).map(row => row.id), ["old-five", "old-one", "old-three", "selected", "ten"]);
 });
 test("Unicode match keys retain ILIKE wildcards and literal escaped characters", t => {
   const { containsSearchTerm } = require("../src/lib/data/search.ts");

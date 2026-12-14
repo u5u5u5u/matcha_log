@@ -3,11 +3,10 @@ import { Leaf } from "lucide-react";
 import styles from "./RatingSliders.module.scss";
 
 type Props = TasteValues & {
-  legacyTaste?: TasteValues;
   onChange: (name: TasteAxis, value: number | null) => void;
 };
 
-export default function RatingSliders({ legacyTaste, onChange, ...taste }: Props) {
+export default function RatingSliders({ onChange, ...taste }: Props) {
   return (
     <section aria-label="味指数" className={styles.sliderSection}>
       <p className={styles.scaleHint}>味指数は任意（1 弱い・5 強い）</p>
@@ -15,7 +14,7 @@ export default function RatingSliders({ legacyTaste, onChange, ...taste }: Props
         const value = taste[key];
         return (
           <div className={styles.sliderField} key={key}>
-            <div className={styles.fieldLabel}>{label} {formatTaste(value, legacyTaste?.[key])}</div>
+            <div className={styles.fieldLabel}>{label} {formatTaste(value)}</div>
             <div className={styles.ratingContainer} role="group" aria-label={label}>
               {Array.from({ length: TASTE_MAX }, (_, index) => {
                 const level = index + 1;
@@ -35,7 +34,7 @@ export default function RatingSliders({ legacyTaste, onChange, ...taste }: Props
                 );
               })}
             </div>
-            {(value !== null || legacyTaste?.[key] != null) && (
+            {value !== null && (
               <button type="button" className={styles.clearRating} onClick={() => onChange(key, null)}>
                 {label}を未評価にする
               </button>

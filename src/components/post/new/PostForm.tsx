@@ -86,7 +86,6 @@ export default function PostForm({ accountId, post }: { accountId: string; post?
   };
 
   const rating = (key: TasteAxis) => changedTaste[key] === undefined ? post?.[key] ?? null : changedTaste[key];
-  const legacy = (key: TasteAxis) => changedTaste[key] === undefined ? post?.legacyTaste[key] ?? null : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -169,7 +168,6 @@ export default function PostForm({ accountId, post }: { accountId: string; post?
           bitterness={rating("bitterness")}
           richness={rating("richness")}
           sweetness={rating("sweetness")}
-          legacyTaste={{ bitterness: legacy("bitterness"), richness: legacy("richness"), sweetness: legacy("sweetness") }}
           onChange={(key: TasteAxis, value: TasteValues[TasteAxis]) =>
             changeDraft({ taste: { ...currentDraft.current.taste, [key]: value } })}
         />
