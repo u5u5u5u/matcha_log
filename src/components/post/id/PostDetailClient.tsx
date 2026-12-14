@@ -69,7 +69,7 @@ export default function PostDetailClient({
       </div>
       <ul aria-label="味指数" style={{ display: "flex", flexWrap: "wrap", gap: 12, listStyle: "none" }}>
         {tasteAxes.map(({ key, label }) => (
-          <li key={key}>{label} {formatTaste(post[key], post.legacyTaste[key])}</li>
+          <li key={key}>{label} {formatTaste(post[key])}</li>
         ))}
       </ul>
       <div style={{ margin: "12px 0" }}>

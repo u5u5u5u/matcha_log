@@ -259,7 +259,7 @@ export default async function SearchPage({
                       <p className={styles.postShop}>{post.shop?.name ?? "店舗情報なし"}</p>
                       <ul className={styles.postTaste}>
                         {tasteAxes.map(({ key, label }) => (
-                          <li key={key}>{label} {formatTaste(post[key], post.legacyTaste[key])}</li>
+                          <li key={key}>{label} {formatTaste(post[key])}</li>
                         ))}
                       </ul>
                     </div>

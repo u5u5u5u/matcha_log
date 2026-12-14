@@ -72,7 +72,7 @@ const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
                   className={styles.scoreBadge}
                   style={{ "--score-level": post[key] ?? 1 } as CSSProperties}
                 >
-                  {formatTaste(post[key], post.legacyTaste[key])}
+                  {formatTaste(post[key])}
                 </span>
               </p>
             ))}
