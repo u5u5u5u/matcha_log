@@ -33,6 +33,23 @@ try {
       WHERE posts.id IN ('legacy-gallery-desktop', 'legacy-gallery-mobile');
     END
   `).run();
+
+  // Identical timestamps exercise the ID tie-breaker across page boundaries.
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO users(id, email, name)
+      VALUES ('pagination-author', 'pagination@example.test', 'ページ送り検証')`),
+    env.DB.prepare(`INSERT INTO shops(id, name, name_search)
+      VALUES ('pagination-shop', 'ページ送り茶房', 'ページ送り茶房')`),
+    env.DB.prepare(`
+      WITH RECURSIVE sequence(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM sequence WHERE n < 27)
+      INSERT INTO posts(id, title, title_search, category, bitterness, richness, sweetness, user_id, shop_id, created_at)
+      SELECT printf('pagination-%02d', n), printf('ページ送り用抹茶 %02d', n), printf('ページ送り用抹茶 %02d', n),
+        CASE WHEN n = 4 THEN 'SWEET' ELSE 'DRINK' END,
+        3, CASE WHEN n = 22 THEN 2 ELSE 4 END, 3,
+        'pagination-author', 'pagination-shop', '2020-01-01T00:00:00.000000Z'
+      FROM sequence
+    `),
+  ]);
 } finally {
   await dispose();
 }

@@ -65,6 +65,49 @@ test("guest entry, protected pages and empty filtered search", async ({ page }) 
   await expect(page.getByText("検索結果 0 件")).toBeVisible();
 });
 
+test("feed and filtered search append their next page and restore the position after opening a post", async ({ page }) => {
+  await page.goto("/posts");
+  const cards = page.getByRole("article");
+  await expect(cards).toHaveCount(10);
+  await cards.nth(9).evaluate(card => card.scrollIntoView({ block: "end" }));
+  await expect(cards).toHaveCount(20);
+
+  const laterPost = cards.nth(13).getByRole("link", { name: /ページ送り用抹茶/ });
+  await laterPost.evaluate(link => link.scrollIntoView({ block: "center" }));
+  const feedY = await page.evaluate(() => window.scrollY);
+  const feedTitle = await laterPost.innerText();
+  await laterPost.click();
+  await expect(page.getByRole("heading", { name: feedTitle })).toBeVisible();
+  await page.getByRole("button", { name: "戻る" }).click();
+  await expect(cards).toHaveCount(20);
+  await expect.poll(() => page.evaluate(y => Math.abs(window.scrollY - y), feedY)).toBeLessThan(24);
+
+  const params = new URLSearchParams({
+    q: "ページ送り用", cat: "DRINK", shop: "ページ送り茶房", rMin: "4",
+  });
+  await page.goto("/search?" + params);
+  const results = page.getByRole("link", { name: /ページ送り用抹茶/ });
+  await expect(page.getByText("検索結果 25 件（20 件を表示中）")).toBeVisible();
+  await expect(results).toHaveCount(20);
+  await results.nth(19).evaluate(result => result.scrollIntoView({ block: "end" }));
+  await expect(results).toHaveCount(25);
+  await expect(page.getByText("検索結果 25 件", { exact: true })).toBeVisible();
+  await expect(page.getByText("すべての投稿を表示しました。")).toBeVisible();
+  const ids = await results.evaluateAll(links => links.map(link => link.getAttribute("href")));
+  expect(ids).toEqual(Array.from({ length: 27 }, (_, i) => i + 1)
+    .filter(n => n !== 4 && n !== 22)
+    .map(n => "/post/pagination-" + String(n).padStart(2, "0")));
+
+  const lastResult = results.last();
+  await lastResult.evaluate(result => result.scrollIntoView({ block: "center" }));
+  const searchY = await page.evaluate(() => window.scrollY);
+  await lastResult.click();
+  await expect(page.getByRole("heading", { name: "ページ送り用抹茶 27" })).toBeVisible();
+  await page.goBack();
+  await expect(results).toHaveCount(25);
+  await expect.poll(() => page.evaluate(y => Math.abs(window.scrollY - y), searchY)).toBeLessThan(24);
+});
+
 test("synthetic account, image post lifecycle and session revocation", async ({ page, context, browser, baseURL }, testInfo) => {
   const { name } = testAccounts.author;
   await signIn(page, testAccounts.author);

@@ -1,20 +1,28 @@
 "use client";
 
-import type { getPosts } from "@/app/actions/posts";
+import { getPosts } from "@/app/actions/posts";
 import PostCard from "@/components/posts/PostCard";
 import { useRouter } from "next/navigation";
+import type { PostPage } from "@/types/post";
+import PostPageFooter from "../PostPageFooter";
+import { usePostPages } from "../usePostPages";
 import styles from "./index.module.scss";
 
 export default function PostListClient({ result }: { result: Awaited<ReturnType<typeof getPosts>> }) {
-  const router = useRouter();
-  if (!result.posts) {
+  if (!("posts" in result)) {
     return (
       <div className={styles.errorContainer}>
         <div className={styles.errorText}>エラーが発生しました: {result.error}</div>
       </div>
     );
   }
-  if (result.posts.length === 0) {
+  return <PostFeed key={result.myId} firstPage={result} myId={result.myId} />;
+}
+
+function PostFeed({ firstPage, myId }: { firstPage: PostPage; myId: string | null }) {
+  const router = useRouter();
+  const pages = usePostPages(firstPage, getPosts, `posts:${myId ?? ""}`);
+  if (pages.posts.length === 0 && !pages.hasMore) {
     return (
       <div className={styles.noDataContainer}>
         <div className={styles.noDataText}>投稿がありません。</div>
@@ -23,9 +31,25 @@ export default function PostListClient({ result }: { result: Awaited<ReturnType<
   }
   return (
     <div className={styles.postList}>
-      {result.posts.map(post => (
-        <PostCard key={post.id} post={post} myId={result.myId ?? undefined} onUpdate={router.refresh} />
+      {pages.posts.map(post => (
+        <PostCard
+          key={post.id}
+          post={post}
+          myId={myId ?? undefined}
+          onOpenPost={pages.rememberPosition}
+          onUpdate={router.refresh}
+          onDelete={() => {
+            pages.removePost(post.id);
+            router.refresh();
+          }}
+        />
       ))}
+      <PostPageFooter
+        hasMore={pages.hasMore}
+        status={pages.status}
+        restoring={pages.restoring}
+        loadMore={pages.loadMore}
+      />
     </div>
   );
 }

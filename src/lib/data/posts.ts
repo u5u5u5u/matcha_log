@@ -1,6 +1,8 @@
-import { asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, lt, lte, or, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
 import type { AppDatabase } from "@/lib/db";
 import { images, likes, posts, shops, users } from "@/lib/db/schema";
+import type { PostCursor, PostPage } from "@/types/post";
 import { postRatings } from "./taste";
 
 type PostQuery = {
@@ -48,6 +50,26 @@ export async function readPosts(db: AppDatabase, options: PostQuery = {}) {
     shop: post.shopId !== null && shopName !== null
       ? { id: post.shopId, name: shopName, address: shopAddress, lat: shopLat, lng: shopLng } : null,
   }));
+}
+
+const cursorSchema = z.object({ createdAt: z.string().min(1).max(64), id: z.string().min(1).max(256) });
+
+export async function readPostPage(
+  db: AppDatabase,
+  { where, take, viewerId, after }: Omit<PostQuery, "take" | "skip"> & { take: number; after?: PostCursor },
+): Promise<PostPage> {
+  const cursor = cursorSchema.optional().parse(after);
+  const continuation = cursor && and(
+    lte(posts.createdAt, cursor.createdAt),
+    or(lt(posts.createdAt, cursor.createdAt), gt(posts.id, cursor.id)),
+  );
+  const rows = await readPosts(db, { where: and(where, continuation), take: take + 1, viewerId });
+  const page = rows.slice(0, take);
+  const last = page.at(-1);
+  return {
+    posts: page,
+    nextCursor: last && rows.length > take ? { id: last.id, createdAt: last.createdAt } : null,
+  };
 }
 
 export async function readLikeCount(db: AppDatabase, postId: string) {

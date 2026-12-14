@@ -13,10 +13,12 @@ import styles from "./index.module.scss";
 interface PostCardProps {
   post: Post;
   myId?: string;
+  onOpenPost?: () => void;
   onUpdate?: () => void;
+  onDelete?: () => void;
 }
 
-const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
+const PostCard = ({ post, myId, onOpenPost, onUpdate, onDelete }: PostCardProps) => {
   return (
     <>
       <article aria-label={post.title} className={styles.postCard}>
@@ -34,7 +36,7 @@ const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
                 {post.user.name}
               </Link>
               {post.user.id === myId && (
-                <MeetBallsMenu postId={post.id} onUpdate={onUpdate} />
+                <MeetBallsMenu postId={post.id} onUpdate={onDelete ?? onUpdate} />
               )}
             </>
           )}
@@ -50,7 +52,9 @@ const PostCard = ({ post, myId, onUpdate }: PostCardProps) => {
         </div>
         <div className={styles.postCardContent}>
           <div className={styles.postCardTitle}>
-            <div className={styles.postCardName}>{post.title}</div>
+            <Link href={`/post/${post.id}`} className={styles.postCardName} onNavigate={onOpenPost}>
+              {post.title}
+            </Link>
             <CategoryTag category={post.category} />
             <div className={styles.postCardLikeButton}>
               <LikeButtonInlineWrapper
