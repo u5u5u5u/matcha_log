@@ -77,8 +77,10 @@ test("feed and filtered search append their next page and restore the position a
   const feedY = await page.evaluate(() => window.scrollY);
   const feedTitle = await laterPost.innerText();
   await laterPost.click();
+  await expect(page).toHaveURL(/\/post\/pagination-\d+$/);
   await expect(page.getByRole("heading", { name: feedTitle })).toBeVisible();
   await page.getByRole("button", { name: "戻る" }).click();
+  await expect(page).toHaveURL(/\/posts$/);
   await expect(cards).toHaveCount(20);
   await expect.poll(() => page.evaluate(y => Math.abs(window.scrollY - y), feedY)).toBeLessThan(24);
 
@@ -102,8 +104,10 @@ test("feed and filtered search append their next page and restore the position a
   await lastResult.evaluate(result => result.scrollIntoView({ block: "center" }));
   const searchY = await page.evaluate(() => window.scrollY);
   await lastResult.click();
+  await expect(page).toHaveURL(/\/post\/pagination-27$/);
   await expect(page.getByRole("heading", { name: "ページ送り用抹茶 27" })).toBeVisible();
   await page.goBack();
+  await expect(page).toHaveURL(/\/search\?/);
   await expect(results).toHaveCount(25);
   await expect.poll(() => page.evaluate(y => Math.abs(window.scrollY - y), searchY)).toBeLessThan(24);
 });
