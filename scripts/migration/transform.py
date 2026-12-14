@@ -82,6 +82,7 @@ def plan(snap, vault):
                     row[k] = url_map[reference(row[k])]
             if table == 'shops':
                 row['name_search'] = row['name'].lower()
+                row.update(prefecture=None, municipality=None, geoapify_id=None)
             if table == 'posts':
                 row['title_search'] = row['title'].lower()
                 # NULL keeps the legacy ratings active until the post is edited.
