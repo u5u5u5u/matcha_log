@@ -3,6 +3,7 @@
 import HeicImage from "@/components/util/HeicImage";
 import PostPageFooter from "@/components/posts/PostPageFooter";
 import { usePostPages } from "@/components/posts/usePostPages";
+import { regionLabel } from "@/lib/places";
 import { isHeicUrl } from "@/lib/storageUrl";
 import { formatTaste, tasteAxes } from "@/lib/taste";
 import type { PostCursor, PostPage } from "@/types/post";
@@ -41,6 +42,7 @@ export default function SearchResults({
           <div className={styles.emptyState}>該当する投稿がありません。</div>
         ) : pages.posts.map(post => {
           const photo = post.images[0];
+          const region = post.shop && regionLabel(post.shop);
           const summaryId = `result-${post.id}`;
           return (
             <Link
@@ -64,6 +66,7 @@ export default function SearchResults({
                 <h2>{post.title}</h2>
                 <div id={summaryId}>
                   <p className={styles.postShop}>{post.shop?.name ?? "店舗情報なし"}</p>
+                  {region && <p className={styles.postRegion}>{region}</p>}
                   <ul className={styles.postTaste}>
                     {tasteAxes.map(({ key, label }) => (
                       <li key={key}>{label} {formatTaste(post[key])}</li>

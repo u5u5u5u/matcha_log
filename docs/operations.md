@@ -48,6 +48,7 @@ OpenNext は App Router、Server Actions、Route Handlers と Edge Middleware �
 | APP_ENV | development、staging、production。環境別設定から渡す |
 | BETTER_AUTH_URL | ブラウザから見たオリジン。環境別。ステージングは HTTPS |
 | BETTER_AUTH_SECRET | 環境別の認証用シークレット |
+| GEOAPIFY_API_KEY | 場所の候補検索用の任意の Worker シークレット。ローカルは `.dev.vars` に設定。未設定時は登録済み店舗と店名入力を利用できる |
 | STAGING_PASSWORD | Basic 認証ユーザー staging のパスワード。12文字以上の ASCII。ステージング全体を保護 |
 | EMAIL / EMAIL_FROM / RESET_EMAIL_ALLOWLIST | Cloudflare メール binding、検証済み送信元、ステージングで許可するテスト宛先1件 |
 | NEXT_PUBLIC_CF_ANALYTICS_TOKEN | 任意の公開ビーコントークン。ビルド時指定。非公開ステージングは通常省略 |

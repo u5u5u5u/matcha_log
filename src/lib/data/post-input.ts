@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { maxPlaceIdLength, prefectures } from "@/lib/places";
 import { TASTE_MAX } from "@/lib/taste";
 
 const score = z.union([
@@ -20,9 +21,13 @@ const postInput = z.object({
   shop: z.string(),
   shopLat: coordinate(-90, 90),
   shopLng: coordinate(-180, 180),
+  shopId: z.string().min(1).max(256).optional(),
+  geoapifyId: z.string().min(2).max(maxPlaceIdLength).optional(),
+  shopPrefecture: z.enum(prefectures).optional(),
+  shopMunicipality: z.string().trim().min(1).max(80).optional(),
   comment: z.string(),
   urls: z.array(z.string().min(1)).min(1),
-});
+}).refine(value => !(value.shopId && value.geoapifyId) && (!value.shopMunicipality || value.shopPrefecture));
 
 export type PostInput = z.infer<typeof postInput>;
 
@@ -50,6 +55,8 @@ export function parsePost(form: FormData, existingUrls: string[] = []) {
     richness: form.get("richness") ?? undefined,
     sweetness: form.get("sweetness") ?? undefined,
     shop: form.get("shop") ?? "", shopLat: form.get("shopLat") ?? "", shopLng: form.get("shopLng") ?? "",
+    shopId: form.get("shopId") || undefined, geoapifyId: form.get("geoapifyId") || undefined,
+    shopPrefecture: form.get("shopPrefecture") || undefined, shopMunicipality: form.get("shopMunicipality") || undefined,
     comment: form.get("comment") ?? "", urls: form.getAll("images[]"),
   });
 }

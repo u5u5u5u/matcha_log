@@ -1,13 +1,15 @@
 "use server";
 
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { writePost } from "@/lib/data/write-post";
 import { parsePost } from "@/lib/data/post-input";
+import { getGeoapifyPlace } from "@/lib/data/geoapify";
 import { readLikeCount, readPostPage, readPosts } from "@/lib/data/posts";
 import { getDb } from "@/lib/db";
-import { images, likes, posts } from "@/lib/db/schema";
+import { images, likes, posts, shops } from "@/lib/db/schema";
 import { assertAttachableMedia, releaseRemovedMedia } from "@/lib/media";
 import type { PostCursor } from "@/types/post";
 
@@ -37,6 +39,7 @@ export async function getPostById(id: string) {
 
 function revalidatePost(id: string) {
   revalidatePath("/posts");
+  revalidatePath("/search");
   revalidatePath(`/post/${id}`);
   revalidatePath("/me");
 }
@@ -58,10 +61,24 @@ async function savePost(form: FormData, editId?: string) {
   const previous = previousImages.map(image => image.url);
   const parsed = parsePost(form, previous);
   if (!parsed.success) return { error: "投稿内容・画像・評価を確認してください" };
+  const data = parsed.data;
+  let externalPlace;
+  if (data.geoapifyId) {
+    const [stored] = await db.select({ id: shops.id }).from(shops)
+      .where(eq(shops.geoapifyId, data.geoapifyId)).limit(1);
+    if (stored) data.shopId = stored.id;
+    else {
+      const { env } = await getCloudflareContext({ async: true });
+      externalPlace = env.GEOAPIFY_API_KEY
+        ? await getGeoapifyPlace(env.GEOAPIFY_API_KEY, data.geoapifyId).catch(() => null)
+        : null;
+      if (!externalPlace) return { error: "選んだお店の情報を取得できませんでした。場所を選び直してください。" };
+    }
+  }
   // Already-linked images have passed storage checks; verify only newly attached objects.
   const retained = new Set(previous);
   await assertAttachableMedia(viewer.id, "post", parsed.data.urls.filter(url => !retained.has(url)));
-  await writePost(db, viewer.id, id, parsed.data, editId !== undefined, previousImages);
+  await writePost(db, viewer.id, id, data, editId !== undefined, previousImages, externalPlace);
   if (editId !== undefined) await releaseRemovedMedia(previous, parsed.data.urls);
   revalidatePost(id);
   return { ok: true, post: { id } };

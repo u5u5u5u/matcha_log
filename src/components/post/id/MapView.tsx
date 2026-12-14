@@ -1,5 +1,5 @@
 "use client";
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
 export default function MapView({
@@ -11,13 +11,11 @@ export default function MapView({
   lng: number;
   shop: string;
 }) {
-  if (!lat || !lng) return null;
   return (
     <div
       style={{
         height: 240,
         width: "100%",
-        margin: "16px 0",
         borderRadius: 12,
         overflow: "hidden",
       }}
@@ -27,10 +25,13 @@ export default function MapView({
         zoom={16}
         style={{ height: "100%", width: "100%" }}
       >
-        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        <Marker position={[lat, lng]}>
+        <TileLayer
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution={'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
+        />
+        <CircleMarker center={[lat, lng]} radius={8} pathOptions={{ color: "#fff", fillColor: "#536e34", fillOpacity: 1 }}>
           <Popup>{shop}</Popup>
-        </Marker>
+        </CircleMarker>
       </MapContainer>
     </div>
   );

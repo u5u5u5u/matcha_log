@@ -1,4 +1,5 @@
 import type { TasteValues } from "@/lib/taste";
+import type { PostPlace } from "@/lib/places";
 import type { Category } from "@/types/post";
 
 export type LocalPhoto = { file: File; preview: Blob };
@@ -7,6 +8,7 @@ export type DraftPhotos = { urls: string[]; files: LocalPhoto[] };
 export type PostDraft = {
   id: string;
   fields: { title: string; category: Category; shop: string; shopLat: string; shopLng: string; comment: string };
+  place?: PostPlace | null;
   taste: Partial<TasteValues>;
   photos: DraftPhotos;
 };

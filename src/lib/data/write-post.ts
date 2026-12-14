@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { AppDatabase } from "@/lib/db";
 import { images, posts, shops } from "@/lib/db/schema";
+import type { PlaceOption } from "@/lib/places";
 import { awardUserTitles } from "@/lib/titleUtils";
 import type { PostInput } from "./post-input";
 
@@ -8,23 +9,36 @@ import type { PostInput } from "./post-input";
 export async function writePost(
   db: AppDatabase, owner: string, id: string, data: PostInput, editing: boolean,
   previous: { id: string; url: string }[],
+  externalPlace?: PlaceOption,
 ) {
   const owned = and(eq(posts.id, id), eq(posts.userId, owner));
-  const { title, category, bitterness, richness, sweetness, shop, shopLat, shopLng, comment, urls } = data;
-  // Shop names are non-unique in the source. Reuse its oldest matching row without changing that constraint.
-  const shopId = sql<string>`(select id from shops where name = ${shop} order by rowid limit 1)`;
+  const { title, category, bitterness, richness, sweetness, shopLat, shopLng, comment, urls } = data;
+  const shop = data.shop.trim();
+  const prefecture = data.shopPrefecture ?? null;
+  const municipality = data.shopMunicipality ?? null;
+  // Share a manual record only within the same area and coordinates.
+  const manualId = sql<string>`(select id from shops where name = ${shop}
+    and geoapify_id is null and address is null
+    and prefecture is ${prefecture} and municipality is ${municipality}
+    and lat is ${shopLat} and lng is ${shopLng} order by rowid limit 1)`;
+  const providerId = externalPlace?.geoapifyId;
+  const shopId = data.shopId ?? (providerId
+    ? sql<string>`(select id from shops where geoapify_id = ${providerId})`
+    : shop ? manualId : null);
   const values = {
-    title, titleSearch: title.toLowerCase(), category, comment: comment || null, shopId: shop ? shopId : null,
+    title, titleSearch: title.toLowerCase(), category, comment: comment || null, shopId,
     bitternessRating: bitterness === null ? 0 : bitterness,
     richnessRating: richness === null ? 0 : richness,
     sweetnessRating: sweetness === null ? 0 : sweetness,
   };
-  const upsertShop = db.insert(shops).values({
-    id: sql`coalesce(${shopId}, ${crypto.randomUUID()})`, name: shop, nameSearch: shop.toLowerCase(), lat: shopLat, lng: shopLng,
-  });
-  const shopWrite = editing && (shopLat !== null || shopLng !== null)
-    ? upsertShop.onConflictDoUpdate({ target: shops.id, set: { lat: shopLat ?? undefined, lng: shopLng ?? undefined } })
-    : upsertShop.onConflictDoNothing({ target: shops.id });
+  const shopWrite = externalPlace ? db.insert(shops).values({
+    name: externalPlace.name, nameSearch: externalPlace.name.toLowerCase(), address: externalPlace.address,
+    lat: externalPlace.lat, lng: externalPlace.lng,
+    prefecture: externalPlace.prefecture, municipality: externalPlace.municipality, geoapifyId: providerId,
+  }).onConflictDoNothing({ target: shops.geoapifyId }) : !data.shopId && shop ? db.insert(shops).values({
+    id: sql`coalesce(${manualId}, ${crypto.randomUUID()})`, name: shop, nameSearch: shop.toLowerCase(),
+    lat: shopLat, lng: shopLng, prefecture, municipality,
+  }).onConflictDoNothing({ target: shops.id }) : null;
   // Preserve the ID of each retained record, even when two imported rows refer to the same object.
   const idsByUrl = new Map<string, string[]>();
   for (const image of [...previous].reverse()) {
@@ -46,7 +60,7 @@ export async function writePost(
       db.delete(images).where(inArray(images.postId, db.select({ id: posts.id }).from(posts).where(owned))),
       newImages,
     ] as const;
-    if (shop) await db.batch([shopWrite, ...replace]);
+    if (shopWrite) await db.batch([shopWrite, ...replace]);
     else await db.batch([...replace]);
   } else {
     const insertPost = db.insert(posts).values({
@@ -55,7 +69,7 @@ export async function writePost(
       bitternessRating: bitterness ?? 0, richnessRating: richness ?? 0, sweetnessRating: sweetness ?? 0,
     });
     const create = [insertPost, newImages, awardUserTitles(db, owner)] as const;
-    if (shop) await db.batch([shopWrite, ...create]);
+    if (shopWrite) await db.batch([shopWrite, ...create]);
     else await db.batch([...create]);
   }
 }

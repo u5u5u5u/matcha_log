@@ -111,6 +111,34 @@
   }
 }
 
+.regionFilter {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin-top: 12px;
+  border: 0;
+
+  legend {
+    margin-bottom: 6px;
+    color: #4f5f45;
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+
+  select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid #c4cfbc;
+    border-radius: 10px;
+    background: #fff;
+    color: #20270d;
+    font: inherit;
+    font-size: 0.84rem;
+  }
+}
+
 .detailAccordion {
   margin-top: 12px;
   border: 1px solid #d4dccd;
@@ -322,6 +350,12 @@
   margin-top: 3px;
   color: #4f5f45;
   font-size: 0.8rem;
+}
+
+.postRegion {
+  margin-top: 2px;
+  color: #4f5f45;
+  font-size: 0.78rem;
 }
 
 .postTaste {

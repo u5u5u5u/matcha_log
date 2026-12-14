@@ -1,10 +1,13 @@
 "use client";
+import { ExternalLink, MapPin } from "lucide-react";
+import { regionLabel, shopMapUrl } from "@/lib/places";
 import { formatTaste, tasteAxes } from "@/lib/taste";
 import type { Post } from "@/types/post";
 import React from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import LikeButton from "./LikeButton";
+import styles from "./PostLocation.module.scss";
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false });
 
@@ -83,17 +86,10 @@ export default function PostDetailClient({
             ))
           : "（なし）"}
       </div>
-      <div>店舗: {post.shop?.name || "未登録"}</div>
+      <PostLocation shop={post.shop} />
       <div style={{ margin: "12px 0", color: "#888" }}>
         投稿者: {post.user?.name || "匿名ユーザー"}
       </div>
-      {post.shop && post.shop.lat !== null && post.shop.lng !== null && (
-        <MapView
-          lat={post.shop.lat}
-          lng={post.shop.lng}
-          shop={post.shop.name}
-        />
-      )}
       {editable && <div style={{ marginTop: 24 }}>
         <a
           href={`/post/${post.id}/edit`}
@@ -106,5 +102,32 @@ export default function PostDetailClient({
         <LikeButton postId={post.id} likeCount={likeCount} initialLiked={initialLiked} />
       </div>
     </div>
+  );
+}
+
+function PostLocation({ shop }: { shop: Post["shop"] }) {
+  if (!shop) return null;
+  const { lat, lng } = shop;
+  const hasCoordinates = lat !== null && lng !== null;
+  const region = regionLabel(shop);
+  return (
+    <section className={styles.location} aria-label="店舗の場所">
+      <div className={styles.shop}>
+        <MapPin size={21} aria-hidden="true" />
+        <div>
+          <h3>{shop.name}</h3>
+          {(shop.address || region) && <p>{shop.address || region}</p>}
+        </div>
+      </div>
+      {hasCoordinates && <MapView lat={lat} lng={lng} shop={shop.name} />}
+      <a className={styles.mapLink} href={shopMapUrl(shop)} target="_blank" rel="noreferrer">
+        {hasCoordinates ? "Google マップで開く" : "Google マップで店舗を探す"}
+        <ExternalLink size={16} aria-hidden="true" />
+      </a>
+      {shop.geoapifyId && <p className={styles.attribution}>
+        <a href="https://www.geoapify.com/">Geoapify</a>{" · "}
+        <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+      </p>}
+    </section>
   );
 }

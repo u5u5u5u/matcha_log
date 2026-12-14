@@ -9,7 +9,7 @@ const { getTableConfig } = require("drizzle-orm/sqlite-core");
 const { awardUserTitles } = require("../src/lib/titleUtils.ts");
 const { shops, titles, users, posts, images, follows, likes, userTitles } = require("../src/lib/db/schema.ts");
 
-const ddl = ["0001_domain.sql", "0004_taste_ratings.sql"].map(file =>
+const ddl = ["0001_domain.sql", "0004_taste_ratings.sql", "0005_shop_places.sql"].map(file =>
   readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"),
 ).join("\n");
 function database(t) {
