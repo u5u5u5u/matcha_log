@@ -10,5 +10,5 @@ export type TasteAxis = typeof tasteAxes[number]["key"];
 export type TasteValues = Record<TasteAxis, number | null>;
 
 export function formatTaste(value: number | null) {
-  return value === null ? "未評価" : `${value} / ${TASTE_MAX}`;
+  return value === null ? "未評価" : String(value);
 }
