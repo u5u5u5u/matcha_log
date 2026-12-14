@@ -5,19 +5,18 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { writePost } from "@/lib/data/write-post";
 import { parsePost } from "@/lib/data/post-input";
-import { readLikeCount, readPosts } from "@/lib/data/posts";
+import { readLikeCount, readPostPage, readPosts } from "@/lib/data/posts";
 import { getDb } from "@/lib/db";
 import { images, likes, posts } from "@/lib/db/schema";
 import { assertAttachableMedia, releaseRemovedMedia } from "@/lib/media";
+import type { PostCursor } from "@/types/post";
 
-export async function getPosts(take = 10, skip = 0) {
+export async function getPosts(after?: PostCursor) {
   try {
-    if (!Number.isSafeInteger(take) || take < 1 || take > 100 || !Number.isSafeInteger(skip) || skip < 0) {
-      return { error: "取得範囲が正しくありません" };
-    }
     const viewer = await getCurrentUser();
     const db = await getDb();
-    return { posts: await readPosts(db, { take, skip, viewerId: viewer?.id }), myId: viewer?.id ?? null };
+    const page = await readPostPage(db, { take: 10, viewerId: viewer?.id, after });
+    return { ...page, myId: viewer?.id ?? null };
   } catch {
     return { error: "投稿の取得に失敗しました" };
   }

@@ -1,20 +1,47 @@
 export const dynamic = "force-dynamic";
 
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { getDb, type AppDatabase } from "@/lib/db";
 import { posts as postTable, shops } from "@/lib/db/schema";
 import { containsSearchTerm } from "@/lib/data/search";
-import { readPosts } from "@/lib/data/posts";
+import { readPostPage } from "@/lib/data/posts";
 import { postRatings } from "@/lib/data/taste";
-import { isHeicUrl } from "@/lib/storageUrl";
-import { formatTaste, tasteAxes, TASTE_MAX } from "@/lib/taste";
-import HeicImage from "@/components/util/HeicImage";
-import Image from "next/image";
+import { TASTE_MAX } from "@/lib/taste";
+import type { PostCursor } from "@/types/post";
 import Link from "next/link";
 import React from "react";
+import SearchResults from "./SearchResults";
 import styles from "./page.module.scss";
 
 type Category = "SWEET" | "DRINK";
+type TasteRange = { min?: number; max?: number };
+type SearchFilters = {
+  textQuery?: string;
+  shopQuery?: string;
+  category?: Category;
+  richnessRange: TasteRange;
+  bitternessRange: TasteRange;
+  sweetnessRange: TasteRange;
+};
+
+const searchPageSize = 20;
+
+function searchWhere(db: AppDatabase, {
+  textQuery, shopQuery, category, richnessRange, bitternessRange, sweetnessRange,
+}: SearchFilters) {
+  return and(
+    textQuery ? containsSearchTerm(postTable.titleSearch, textQuery) : undefined,
+    category ? eq(postTable.category, category) : undefined,
+    richnessRange.min === undefined ? undefined : gte(postRatings.richness, richnessRange.min),
+    richnessRange.max === undefined ? undefined : lte(postRatings.richness, richnessRange.max),
+    bitternessRange.min === undefined ? undefined : gte(postRatings.bitterness, bitternessRange.min),
+    bitternessRange.max === undefined ? undefined : lte(postRatings.bitterness, bitternessRange.max),
+    sweetnessRange.min === undefined ? undefined : gte(postRatings.sweetness, sweetnessRange.min),
+    sweetnessRange.max === undefined ? undefined : lte(postRatings.sweetness, sweetnessRange.max),
+    shopQuery ? inArray(postTable.shopId, db.select({ id: shops.id }).from(shops)
+      .where(containsSearchTerm(shops.nameSearch, shopQuery))) : undefined,
+  );
+}
 
 function normalizeTextParam(value?: string) {
   const normalized = typeof value === "string" ? value.trim() : undefined;
@@ -116,20 +143,25 @@ export default async function SearchPage({
   const bitternessRange = normalizeRange(bMin, bMax);
   const sweetnessRange = normalizeRange(sMin, sMax);
 
+  const filters = { textQuery, shopQuery, category, richnessRange, bitternessRange, sweetnessRange };
+  const viewKey = `search:${JSON.stringify(filters)}`;
   const db = await getDb();
-  const where = and(
-    textQuery ? containsSearchTerm(postTable.titleSearch, textQuery) : undefined,
-    category ? eq(postTable.category, category) : undefined,
-    richnessRange.min === undefined ? undefined : gte(postRatings.richness, richnessRange.min),
-    richnessRange.max === undefined ? undefined : lte(postRatings.richness, richnessRange.max),
-    bitternessRange.min === undefined ? undefined : gte(postRatings.bitterness, bitternessRange.min),
-    bitternessRange.max === undefined ? undefined : lte(postRatings.bitterness, bitternessRange.max),
-    sweetnessRange.min === undefined ? undefined : gte(postRatings.sweetness, sweetnessRange.min),
-    sweetnessRange.max === undefined ? undefined : lte(postRatings.sweetness, sweetnessRange.max),
-    shopQuery ? inArray(postTable.shopId, db.select({ id: shops.id }).from(shops)
-      .where(containsSearchTerm(shops.nameSearch, shopQuery)).limit(100)) : undefined,
-  );
-  const posts = await readPosts(db, { where, take: 20 });
+  const where = searchWhere(db, filters);
+  const [firstPage, total] = await Promise.all([
+    readPostPage(db, { where, take: searchPageSize }),
+    db.$count(postTable, where),
+  ]);
+
+  async function loadMoreAction(after: PostCursor) {
+    "use server";
+    try {
+      const db = await getDb();
+      return await readPostPage(db, { where: searchWhere(db, filters), take: searchPageSize, after });
+    } catch {
+      return { error: "検索結果の取得に失敗しました" };
+    }
+  }
+
   const detailFilterLabels = [
     shopQuery ? `店舗: ${shopQuery}` : undefined,
     createRangeLabel("濃さ", richnessRange.min, richnessRange.max),
@@ -211,64 +243,14 @@ export default async function SearchPage({
           </form>
         </div>
 
-        <div className={styles.resultHeader}>
-          <p className={styles.resultCount}>検索結果 {posts.length} 件</p>
-
-          {activeFilterLabels.length > 0 && (
-            <ul className={styles.filterList}>
-              {activeFilterLabels.map((label) => (
-                <li key={label}>{label}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className={styles.results}>
-          {posts.length === 0 ? (
-            <div className={styles.emptyState}>該当する投稿がありません。</div>
-          ) : (
-            posts.map((post) => {
-              const photo = post.images[0];
-              const summaryId = `result-${post.id}`;
-              return (
-                <Link
-                  key={post.id}
-                  href={`/post/${post.id}`}
-                  className={styles.postCard}
-                  aria-label={post.title}
-                  aria-describedby={summaryId}
-                >
-                  <div className={styles.postPhoto}>
-                    {photo && isHeicUrl(photo.url) ? (
-                      <HeicImage src={photo.url} alt="" width={320} height={320} className={styles.postImage} />
-                    ) : photo ? (
-                      <Image
-                        src={photo.url}
-                        alt=""
-                        width={320}
-                        height={320}
-                        className={styles.postImage}
-                      />
-                    ) : (
-                      <div className={styles.noImage}>写真なし</div>
-                    )}
-                  </div>
-                  <div className={styles.postInformation}>
-                    <h2>{post.title}</h2>
-                    <div id={summaryId}>
-                      <p className={styles.postShop}>{post.shop?.name ?? "店舗情報なし"}</p>
-                      <ul className={styles.postTaste}>
-                        {tasteAxes.map(({ key, label }) => (
-                          <li key={key}>{label} {formatTaste(post[key])}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })
-          )}
-        </div>
+        <SearchResults
+          key={viewKey}
+          viewKey={viewKey}
+          firstPage={firstPage}
+          total={total}
+          activeFilterLabels={activeFilterLabels}
+          loadMoreAction={loadMoreAction}
+        />
       </div>
     </div>
   );

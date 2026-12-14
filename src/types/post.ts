@@ -9,3 +9,6 @@ export type TitleType =
 export type TitleRarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY";
 
 export type Post = Awaited<ReturnType<typeof import("@/lib/data/posts").readPosts>>[number];
+
+export type PostCursor = Pick<Post, "createdAt" | "id">;
+export type PostPage = { posts: Post[]; nextCursor: PostCursor | null };

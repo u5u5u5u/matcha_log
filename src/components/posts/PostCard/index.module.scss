@@ -66,6 +66,11 @@
     .postCardName {
       font-size: 1.2rem;
       font-weight: bold;
+
+      &:hover,
+      &:focus-visible {
+        text-decoration: underline;
+      }
     }
 
     .postCardLikeButton {
