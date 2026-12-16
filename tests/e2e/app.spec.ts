@@ -170,6 +170,14 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     await expect(page.getByText("品名を入力してください。")).toBeVisible();
     await expect(page.getByLabel("品名", { exact: true })).toBeFocused();
     await expect.poll(() => page.locator('label[for="title"]').evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(80);
+    for (const category of ["スイーツ", "ドリンク"]) {
+      const label = page.getByRole("button", { name: category, exact: true }).locator("span");
+      expect(await label.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      })).toBe(1);
+    }
     for (const name of ["濃さ", "甘さ", "苦さ"]) {
       const buttons = page.getByRole("group", { name, exact: true }).getByRole("button");
       const rows = await buttons.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
