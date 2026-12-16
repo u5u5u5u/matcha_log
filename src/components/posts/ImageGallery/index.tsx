@@ -7,6 +7,7 @@ import { isHeicUrl } from "@/lib/storageUrl";
 import styles from "./index.module.scss";
 
 interface ImageGalleryProps {
+  dotsBelow?: boolean;
   images: Array<{ url: string }>;
   alt?: string;
   width?: number;
@@ -15,6 +16,7 @@ interface ImageGalleryProps {
 }
 
 const ImageGallery = ({
+  dotsBelow,
   images,
   alt = "image",
   width = 80,
@@ -136,7 +138,7 @@ const ImageGallery = ({
   };
 
   return (
-    <div className={styles.imageGallery}>
+    <div className={styles.imageGallery} data-dots-below={dotsBelow}>
       <div
         className={styles.imageContainer}
         onTouchStart={handleTouchStart}

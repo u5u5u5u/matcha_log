@@ -86,3 +86,14 @@
 }
 
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+.imageGallery[data-dots-below="true"] {
+  height: auto;
+  .imageContainer { height: auto; aspect-ratio: 1; }
+  .dotsContainer {
+    position: static;
+    transform: none;
+    margin: auto;
+    background: transparent;
+  }
+}

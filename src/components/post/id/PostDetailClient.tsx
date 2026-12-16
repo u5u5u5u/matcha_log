@@ -33,7 +33,7 @@ export default function PostDetailClient({
       </div>
       {post.images.length > 0 && (
         <div className={styles.photo}>
-          <ImageGallery images={post.images} alt={post.title} width={800} height={800} className={styles.image} />
+          <ImageGallery dotsBelow images={post.images} alt={post.title} width={800} height={800} className={styles.image} />
         </div>
       )}
       <ul aria-label="味指数" style={{ display: "flex", flexWrap: "wrap", gap: 12, listStyle: "none" }}>

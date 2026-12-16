@@ -119,10 +119,25 @@ test("feed and filtered search append their next page and restore the position a
 });
 
 test("direct post returns to the feed and gallery targets are separate", async ({ page }, testInfo) => {
-  await page.goto("/post/legacy-gallery-" + testInfo.project.name);
+  let resume!: () => void;
+  const delayed = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/media/imported/**", async route => {
+    await delayed;
+    await route.continue();
+  });
+  await page.goto("/post/legacy-gallery-" + testInfo.project.name, { waitUntil: "domcontentloaded" });
+  const frame = page.locator("main span[aria-busy]");
+  const taste = page.getByRole("list", { name: "味指数" });
+  await expect(frame).toHaveAttribute("aria-busy", "true");
+  const before = await taste.boundingBox();
+  resume();
+  await expect(frame).toHaveAttribute("aria-busy", "false");
+  expect((await taste.boundingBox())!.y).toBe(before!.y);
   const dots = page.getByRole("button", { name: /^画像 [0-9]+に移動$/ });
   await expect(dots).toHaveCount(5);
   const boxes = await dots.evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()));
+  const photo = await frame.boundingBox();
+  expect(boxes[0].top).toBeGreaterThanOrEqual(photo!.y + photo!.height);
   for (let i = 0; i < boxes.length; i++) {
     expect(boxes[i].width).toBeGreaterThanOrEqual(44);
     if (i > 0) expect(boxes[i].left).toBeGreaterThanOrEqual(boxes[i - 1].right);
