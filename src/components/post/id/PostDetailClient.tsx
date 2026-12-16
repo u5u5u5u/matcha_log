@@ -6,6 +6,7 @@ import type { Post } from "@/types/post";
 import React from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
+import ShareSheet from "./ShareSheet";
 import LikeButton from "./LikeButton";
 import styles from "./PostLocation.module.scss";
 
@@ -98,8 +99,9 @@ export default function PostDetailClient({
           編集
         </a>
       </div>}
-      <div style={{ marginTop: 16, marginBottom: 8 }}>
+      <div style={{ marginTop: 16, marginBottom: 8, display: "flex", alignItems: "center", gap: 20 }}>
         <LikeButton postId={post.id} likeCount={likeCount} initialLiked={initialLiked} />
+        <ShareSheet title={post.title} id={post.id} />
       </div>
     </div>
   );

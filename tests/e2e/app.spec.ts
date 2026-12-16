@@ -186,6 +186,27 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     image => (image as HTMLImageElement).naturalWidth,
   )).toBeGreaterThan(0);
   const detailURL = page.url();
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", title + " | まちゃろぐ");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https?:\/\//);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async (text: string) => { document.body.dataset.copied = text; },
+    } });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (data: ShareData) => {
+      document.body.dataset.shared = data.url;
+    } });
+  });
+  await page.getByRole("button", { name: "共有", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "投稿を共有" });
+  const line = new URL((await sheet.getByRole("link", { name: "LINEで送る" }).getAttribute("href"))!);
+  expect(line.origin).toBe("https://line.me");
+  expect(line.searchParams.get("text")).toBe(title + "\n" + detailURL);
+  await sheet.getByRole("button", { name: "リンクをコピー" }).click();
+  await expect(sheet.getByRole("status")).toHaveText("リンクをコピーしました");
+  await expect(page.locator("body")).toHaveAttribute("data-copied", detailURL);
+  await sheet.getByRole("button", { name: "その他の共有" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-shared", detailURL);
+  await expect(sheet).toBeHidden();
   const readerContext = await browser.newContext({ baseURL });
   try {
     const reader = await readerContext.newPage();

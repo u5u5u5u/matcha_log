@@ -1,0 +1,48 @@
+.trigger, .panel button, .panel a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  color: #37472e;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: none;
+  &:hover { background: #eef4e8; }
+}
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 480px);
+  max-width: 100%;
+  max-height: 90dvh;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  color: #23341d;
+  background: white;
+  padding: 0;
+  &::backdrop { background: rgb(18 29 12 / 45%); }
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] { animation: rise 200ms ease-out; }
+  }
+}
+@keyframes rise { from { transform: translateY(100%); } }
+.panel {
+  display: grid;
+  gap: 6px;
+  padding: 14px 18px calc(18px + env(safe-area-inset-bottom));
+  input { display: block; width: 100%; padding: 8px; }
+  [role="status"] { font-size: .9rem; padding-inline: 10px; }
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #dee6d8;
+}
