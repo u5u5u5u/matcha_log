@@ -21,8 +21,8 @@ export default function CircularProgress({
   const offset = circumference - (value / max) * circumference;
 
   return (
-    <div className={styles.container} style={{ width: size, height: size }}>
-      <svg className={styles.svg} width={size} height={size}>
+    <div className={styles.container} style={{ width: size, maxWidth: "100%", aspectRatio: 1 }}>
+      <svg className={styles.svg} viewBox={`0 0 ${size} ${size}`} width="100%" height="100%">
         {/* 背景の円 */}
         <circle
           className={styles.backgroundCircle}

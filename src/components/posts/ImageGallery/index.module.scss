@@ -97,3 +97,10 @@
     background: transparent;
   }
 }
+
+.photoLink {
+  display: block;
+  width: 100%;
+  height: 100%;
+  &:focus-visible { outline: 3px solid #364a22; outline-offset: -4px; }
+}

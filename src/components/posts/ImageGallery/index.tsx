@@ -1,12 +1,19 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useRef } from "react";
+import Link from "next/link";
+import { useLayoutEffect, useState, useRef } from "react";
 import HeicImage from "../../util/HeicImage";
 import { isHeicUrl } from "@/lib/storageUrl";
 import styles from "./index.module.scss";
 
+// Retain only recently viewed photos across client-side feed/detail navigation.
+const selectedPhotos = new Map<string, string>();
+
 interface ImageGalleryProps {
+  postId?: string;
+  linkToPost?: boolean;
+  onOpenPost?: () => void;
   dotsBelow?: boolean;
   images: Array<{ url: string }>;
   alt?: string;
@@ -16,153 +23,77 @@ interface ImageGalleryProps {
 }
 
 const ImageGallery = ({
+  postId, linkToPost, onOpenPost,
   dotsBelow,
   images,
-  alt = "image",
+  alt = "投稿写真",
   width = 80,
   height = 80,
   className,
 }: ImageGalleryProps) => {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [imageErrors, setImageErrors] = useState<{ [key: number]: boolean }>(
-    {},
-  );
-  const touchStartX = useRef<number>(0);
-  const touchEndX = useRef<number>(0);
-  const isDragging = useRef<boolean>(false);
+  const [selected, setSelected] = useState<string>();
+  const currentIndex = Math.max(0, images.findIndex(image => image.url === selected));
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const dragged = useRef(false);
 
-  if (images.length === 0) {
-    return (
-      <Image
-        src="/no-image.svg"
-        alt="no image"
-        width={width}
-        height={height}
-        className={className}
-      />
-    );
+  useLayoutEffect(() => {
+    if (postId) setSelected(selectedPhotos.get(postId));
+  }, [postId]);
+
+  function select(index: number) {
+    const url = images[index].url;
+    setSelected(url);
+    if (postId) {
+      selectedPhotos.delete(postId);
+      selectedPhotos.set(postId, url);
+      if (selectedPhotos.size > 100) selectedPhotos.delete(selectedPhotos.keys().next().value!);
+    }
   }
 
-  const handleImageError = (index: number) => {
-    console.error(
-      `Image loading failed for index ${index}: ${images[index].url}`,
-    );
-    setImageErrors((prev) => ({ ...prev, [index]: true }));
-  };
-
-  const renderImage = (url: string, index: number, alt: string) => (
-    <Photo key={url} src={url} alt={alt} width={width} height={height}
-      className={className} onError={() => handleImageError(index)} />
+  const url = images[currentIndex]?.url;
+  const picture = !url || failed[url] ? (
+    <Image src="/no-image.svg" alt={url ? "写真を読み込めませんでした" : "写真なし"}
+      width={width} height={height} className={className} />
+  ) : (
+    <Photo key={url} src={url} alt={images.length > 1 ? `${alt} ${currentIndex + 1}枚目` : alt}
+      width={width} height={height} className={className}
+      onError={() => setFailed(prev => ({ ...prev, [url]: true }))} />
   );
 
-  if (images.length === 1) {
-    if (imageErrors[0]) {
-      return (
-        <Image
-          src="/no-image.svg"
-          alt="image load failed"
-          width={width}
-          height={height}
-          className={className}
-        />
-      );
-    }
-    return renderImage(images[0].url, 0, alt);
-  }
+  const content = linkToPost && postId && url ? (
+    <Link className={styles.photoLink} href={`/post/${postId}`} aria-label={`${alt}から詳細を開く`}
+      draggable={false} onNavigate={onOpenPost}
+      onClick={event => {
+        if (event.detail !== 0 && dragged.current) event.preventDefault();
+      }}>
+      {picture}
+    </Link>
+  ) : picture;
 
-  const handleDotClick = (index: number, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setCurrentIndex(index);
-  };
-
-  // タッチ/ドラッグイベント
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
-    isDragging.current = false;
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    touchEndX.current = e.touches[0].clientX;
-    isDragging.current = true;
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    e.stopPropagation();
-
-    if (!isDragging.current) return;
-
-    const deltaX = touchStartX.current - touchEndX.current;
-    const minSwipeDistance = 50; // 最小スワイプ距離
-
-    if (Math.abs(deltaX) > minSwipeDistance) {
-      if (deltaX > 0) {
-        // 左にスワイプ（次の画像）
-        setCurrentIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
-      } else {
-        // 右にスワイプ（前の画像）
-        setCurrentIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
-      }
-    }
-  };
-
-  // マウスドラッグイベント
-  const handleMouseDown = (e: React.MouseEvent) => {
-    touchStartX.current = e.clientX;
-    isDragging.current = false;
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (e.buttons === 1) {
-      // 左クリックが押されている間
-      touchEndX.current = e.clientX;
-      isDragging.current = true;
-    }
-  };
-
-  const handleMouseUp = (e: React.MouseEvent) => {
-    e.stopPropagation();
-
-    if (!isDragging.current) return;
-
-    const deltaX = touchStartX.current - touchEndX.current;
-    const minSwipeDistance = 50;
-
-    if (Math.abs(deltaX) > minSwipeDistance) {
-      if (deltaX > 0) {
-        setCurrentIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
-      } else {
-        setCurrentIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
-      }
-    }
-  };
+  if (images.length < 2) return content;
 
   return (
     <div className={styles.imageGallery} data-dots-below={dotsBelow}>
-      <div
-        className={styles.imageContainer}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-      >
-        {imageErrors[currentIndex] ? (
-          <Image
-            src="/no-image.svg"
-            alt="image load failed"
-            width={width}
-            height={height}
-            className={className}
-          />
-        ) : (
-          renderImage(
-            images[currentIndex].url,
-            currentIndex,
-            `${alt} ${currentIndex + 1}`,
-          )
-        )}
+      <div className={styles.imageContainer}
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          start.current = { x: event.clientX, y: event.clientY };
+          dragged.current = false;
+          if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId);
+        }}
+        onPointerCancel={() => { start.current = null; }}
+        onPointerUp={event => {
+          if (!start.current || !event.isPrimary) return;
+          const dx = start.current.x - event.clientX;
+          const dy = start.current.y - event.clientY;
+          start.current = null;
+          dragged.current = Math.hypot(dx, dy) > 10;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+            select((currentIndex + (dx > 0 ? 1 : -1) + images.length) % images.length);
+          }
+        }}>
+        {content}
       </div>
 
       {/* Dots indicator */}
@@ -175,7 +106,7 @@ const ImageGallery = ({
             className={`${styles.dot} ${
               index === currentIndex ? styles.active : ""
             }`}
-            onClick={(e) => handleDotClick(index, e)}
+            onClick={event => { event.stopPropagation(); select(index); }}
             aria-label={`画像 ${index + 1}に移動`}
           />
         ))}

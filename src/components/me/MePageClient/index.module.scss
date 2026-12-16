@@ -22,6 +22,7 @@
     }
 
     .userNameContainer {
+      min-width: 0;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -34,14 +35,17 @@
       }
 
       .userName {
+        align-items: center;
+        a { display: grid; place-items: center; width: 44px; height: 44px; }
         display: flex;
         justify-content: space-between;
         font-weight: 600;
-        margin: 8px 0 0 12px;
+        margin-top: 8px;
 
         p {
-          width: 100%;
-          font-size: 1.5rem;
+          min-width: 0;
+          overflow-wrap: anywhere;
+          font-size: clamp(1rem, 5vw, 1.5rem);
           overflow: hidden;
           text-overflow: ellipsis;
         }

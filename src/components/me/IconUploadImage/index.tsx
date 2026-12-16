@@ -391,7 +391,7 @@ export default function PostUploadImage({
   };
 
   // スマホでのタッチ体験向上
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchStart = (e: React.TouchEvent<HTMLButtonElement>) => {
     if (isMobile && files.length < maxCount && !isUploading) {
       // タッチフィードバックのためのクラス追加などの処理
       e.currentTarget.style.transform = "scale(0.98)";
@@ -399,7 +399,7 @@ export default function PostUploadImage({
   };
 
   // タッチ終了時のスタイルリセット
-  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchEnd = (e: React.TouchEvent<HTMLButtonElement>) => {
     if (isMobile) {
       e.currentTarget.style.transform = "";
     }
@@ -467,7 +467,10 @@ export default function PostUploadImage({
         style={{ display: "none" }}
       />
 
-      <div
+      <button
+        type="button"
+        aria-label="プロフィール画像を選択"
+        disabled={isUploading}
         className={`${styles.dropzone} ${
           !isMobile && isDragOver ? styles.dragOver : ""
         } ${files.length >= maxCount ? styles.disabled : ""} ${
@@ -537,7 +540,7 @@ export default function PostUploadImage({
             </p>
           </div>
         )}
-      </div>
+      </button>
 
       {urls.length > 0 && (
         <div className={styles.previewContainer}>
@@ -552,22 +555,11 @@ export default function PostUploadImage({
                 className={`${styles.previewItem} ${
                   !isLoaded ? styles.loading : ""
                 }`}
-                onClick={
-                  isProfileMode
-                    ? (e) => {
-                        // 削除ボタンのクリックでなければファイル選択ダイアログを開く
-                        if (
-                          !(e.target as HTMLElement).closest(
-                            `.${styles.removeButton}`
-                          )
-                        ) {
-                          e.stopPropagation();
-                          handleClick();
-                        }
-                      }
-                    : undefined
-                }
               >
+                {isProfileMode && (
+                  <button type="button" className={styles.replaceImage}
+                    aria-label="プロフィール画像を変更" disabled={isUploading} onClick={handleClick} />
+                )}
                 {url.startsWith("blob:") ? (
                   // Blob URLの場合は通常のimg要素を使用
                   // eslint-disable-next-line @next/next/no-img-element

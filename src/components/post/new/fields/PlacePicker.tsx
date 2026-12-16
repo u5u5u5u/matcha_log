@@ -12,10 +12,27 @@ export default function PlacePicker({ place, onChange }: {
   onChange: (place: PostPlace | null) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // A same-URL entry lets browser Back dismiss the picker without leaving the draft.
+  useEffect(() => {
+    const sync = () => setOpen(history.state?.matchaPlacePicker === true);
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
+  function showPicker() {
+    history.pushState({ matchaPlacePicker: true }, "", window.location.href);
+    setOpen(true);
+  }
+
+  function closePicker() {
+    if (history.state?.matchaPlacePicker) history.back();
+    else setOpen(false);
+  }
+
   const location = place && ((place.source !== "manual" && place.address) || regionLabel(place));
   return (
     <>
-      <button type="button" className={styles.trigger} onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <button type="button" className={styles.trigger} onClick={showPicker} aria-haspopup="dialog">
         <MapPin size={21} aria-hidden="true" />
         <span className={styles.triggerLabel}>
           <strong>{place?.name ?? "場所を追加"}</strong>
@@ -26,8 +43,8 @@ export default function PlacePicker({ place, onChange }: {
       </button>
       {open && <PlaceDialog
         current={place}
-        onClose={() => setOpen(false)}
-        onSelect={selection => { onChange(selection); setOpen(false); }}
+        onClose={closePicker}
+        onSelect={selection => { onChange(selection); closePicker(); }}
       />}
     </>
   );
