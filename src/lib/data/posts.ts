@@ -1,3 +1,4 @@
+import { japaneseAddress } from "../japanese-address";
 import { and, asc, count, desc, eq, gt, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/lib/db";
@@ -54,7 +55,7 @@ export async function readPosts(db: AppDatabase, options: PostQuery = {}) {
     ...post,
     user: { id: post.userId, name: userName, iconUrl: userIconUrl },
     shop: post.shopId !== null && shopName !== null
-      ? { id: post.shopId, name: shopName, address: shopAddress, lat: shopLat, lng: shopLng,
+      ? { id: post.shopId, name: shopName, address: geoapifyId ? japaneseAddress(shopAddress) : shopAddress, lat: shopLat, lng: shopLng,
         prefecture: shopPrefecture, municipality: shopMunicipality, geoapifyId }
       : null,
   }));

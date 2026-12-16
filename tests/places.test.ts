@@ -1,3 +1,4 @@
+import { japaneseAddress } from "../src/lib/japanese-address";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { findGeoapifyPlaces, getGeoapifyPlace } from "../src/lib/data/geoapify";
@@ -60,4 +61,27 @@ test("nearby results interleave saved and external venues, with missing coordina
   assert.deepEqual(ranked.map(row => row.place.id), ["b", "a", "unknown"]);
   assert.deepEqual(ranked.map(row => row.meters === null ? null : formatDistance(row.meters)), ["約110m", "約1.2km", null]);
   assert.deepEqual(rankPlaces(places).map(row => row.place), places);
+});
+
+test("nearby addresses and saved details use Japanese prefectures even without state codes", async t => {
+  t.mock.method(globalThis, "fetch", async (url: URL) => {
+    assert.equal(url.searchParams.get("lang"), "ja");
+    return Response.json({ features: [{ properties: {
+      ...properties, state_code: null, state: "Kumamoto Prefecture", city: "熊本市",
+      address_line2: "三年坂通り, 中央区, 熊本市, Kumamoto Prefecture 860-8601, 日本",
+      feature_type: "details",
+    } }] });
+  });
+  const [near] = await findGeoapifyPlaces("key", "", { lat: 32.8, lng: 130.7 });
+  assert.equal(near.address, "熊本県熊本市 中央区 三年坂通り 〒860-8601");
+  assert.equal(near.prefecture, "熊本県");
+  assert.equal(near.municipality, "熊本市");
+  assert.deepEqual(await getGeoapifyPlace("key", near.id), near);
+});
+
+test("Japanese address formatting keeps street names and postal codes", () => {
+  assert.equal(japaneseAddress("福岡県飯塚市テスト町1"), "福岡県飯塚市テスト町1");
+  assert.equal(japaneseAddress("大村市, Nagasaki Prefecture, 856-0834, Japan"), "長崎県大村市 〒856-0834");
+  assert.equal(japaneseAddress("大分市, Ōita Prefecture, 日本"), "大分県大分市");
+  assert.equal(japaneseAddress("新宿区, Tokyo, 日本"), "東京都新宿区");
 });
