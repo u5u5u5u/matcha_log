@@ -20,8 +20,11 @@ export function stateName(state?: string | null) {
 
 export function japaneseAddress(address: string | null): string | null {
   if (!address) return address;
-  const parts = address.split(/[,，]\s*/).map(part => part.trim());
-  if (parts.length === 1) return japaneseAddressPart(address);
+  const parts = address.split(/[,，]\s*/).map(part => {
+    const variants = part.split(/[|｜]/).map(value => value.trim());
+    return variants.find(value => /[一-龯ぁ-んァ-ヶ]/u.test(value)) ?? part.trim();
+  });
+  if (parts.length === 1) return japaneseAddressPart(parts[0]);
   if (/^(?:日本|Japan)$/i.test(parts.at(-1)!)) parts.pop();
   const last = parts.at(-1) ?? "";
   const postal = last.match(/(?:^|\s)〒?(\d{3}-\d{4})$/)?.[1];

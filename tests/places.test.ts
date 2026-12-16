@@ -83,5 +83,7 @@ test("Japanese address formatting keeps street names and postal codes", () => {
   assert.equal(japaneseAddress("福岡県飯塚市テスト町1"), "福岡県飯塚市テスト町1");
   assert.equal(japaneseAddress("大村市, Nagasaki Prefecture, 856-0834, Japan"), "長崎県大村市 〒856-0834");
   assert.equal(japaneseAddress("大分市, Ōita Prefecture, 日本"), "大分県大分市");
+  assert.equal(japaneseAddress("Hamacho Arcade | 浜町アーケード, 浜町, 長崎市, Nagasaki Prefecture 850-8685, 日本"),
+    "長崎県長崎市 浜町 浜町アーケード 〒850-8685");
   assert.equal(japaneseAddress("新宿区, Tokyo, 日本"), "東京都新宿区");
 });
