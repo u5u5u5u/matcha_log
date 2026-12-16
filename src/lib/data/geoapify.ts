@@ -1,3 +1,4 @@
+import { japaneseAddress, stateName } from "../japanese-address";
 import { z } from "zod";
 import { maxPlaceIdLength, prefectures, type Coordinates, type PlaceOption } from "@/lib/places";
 
@@ -22,10 +23,11 @@ const collection = z.object({ features: z.array(z.object({ properties: z.unknown
 const limit = 8;
 
 function normalizePlace(place: z.infer<typeof properties>): PlaceOption {
-  const address = place.address_line2 || place.formatted || null;
+  const address = japaneseAddress(place.address_line2 || place.formatted || null);
   const code = /^(?:JP-)?(\d{2})$/i.exec(place.state_code ?? "")?.[1];
   const prefecture = (code ? prefectures[Number(code) - 1] : undefined)
     ?? prefectures.find(name => place.state === name || place.state === name.slice(0, -1))
+    ?? stateName(place.state)
     ?? prefectures.find(name => address?.includes(name))
     ?? null;
   const municipality = prefecture
@@ -57,7 +59,7 @@ export async function findGeoapifyPlaces(apiKey: string, query: string, near?: C
       text: query, filter: "countrycode:jp", type: "amenity", lang: "ja", limit: String(limit), ...bias,
     })
     : near ? await requestPlaces(apiKey, "/v2/places", {
-      categories: "catering,commercial.food_and_drink",
+      categories: "catering,commercial.food_and_drink", lang: "ja",
       filter: `circle:${near.lng},${near.lat},3500`, limit: String(limit), ...bias,
     }) : [];
   return rows.map(normalizePlace);

@@ -1,3 +1,4 @@
+import { japaneseAddress } from "../japanese-address";
 import { and, asc, between, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { AppDatabase } from "@/lib/db";
 import { posts, shops } from "@/lib/db/schema";
@@ -20,7 +21,7 @@ export async function findSavedPlaces(db: AppDatabase, query: string, near?: Coo
     sql`instr(lower(${shops.address}), ${term}) > 0`,
     sql`instr(${shops.prefecture} || coalesce(${shops.municipality}, ''), ${term}) > 0`,
   )))).orderBy(...(distance ? [sql`${distance} asc nulls last`] : []), asc(shops.nameSearch), asc(shops.id)).limit(8);
-  return rows.map(row => ({ ...row, source: "saved" }));
+  return rows.map(row => ({ ...row, address: row.geoapifyId ? japaneseAddress(row.address) : row.address, source: "saved" }));
 }
 
 export function readPostedRegions(db: AppDatabase) {
