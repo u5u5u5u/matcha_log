@@ -6,7 +6,7 @@ import { ArrowLeft, LogIn } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import styles from "./index.module.scss";
 
 export default function Header() {
@@ -29,7 +29,7 @@ export default function Header() {
           </button>
         )}
         <div className={styles.headerLogo}>
-          <Link href="/">
+          {isPostList ? <FeedTabs /> : <Link href="/">
             <Image
               src="/matchalog.svg"
               alt="MatchaLog"
@@ -37,7 +37,7 @@ export default function Header() {
               height={50}
               priority
             />
-          </Link>
+          </Link>}
         </div>
         {user ? (
           <div className={styles.headerLogout}>
@@ -54,5 +54,15 @@ export default function Header() {
         )}
       </div>
     </header>
+  );
+}
+
+function FeedTabs() {
+  const following = useSearchParams().get("feed") === "following";
+  return (
+    <nav aria-label="投稿の切り替え" className={styles.tabs} data-following={following}>
+      <Link href="/posts" aria-current={!following ? "page" : undefined}>すべて</Link>
+      <Link href="/posts?feed=following" aria-current={following ? "page" : undefined}>フォロー中</Link>
+    </nav>
   );
 }

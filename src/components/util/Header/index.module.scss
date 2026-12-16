@@ -40,3 +40,34 @@
   right: 0;
   padding: 0 16px;
 }
+
+.tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  width: min(228px, calc(100% - 120px));
+  color: white;
+  font-size: clamp(14px, 4vw, 17px);
+
+  a {
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    opacity: .8;
+  }
+  a[aria-current] { font-weight: 700; opacity: 1; }
+  &::after {
+    content: "";
+    position: absolute;
+    left: 10%;
+    bottom: 0;
+    width: 30%;
+    height: 3px;
+    border-radius: 3px;
+    background: currentColor;
+    @media (prefers-reduced-motion: no-preference) {
+      transition: transform 220ms ease;
+    }
+  }
+  &[data-following="true"]::after { transform: translateX(166.6667%); }
+}

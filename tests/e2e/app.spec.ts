@@ -33,6 +33,12 @@ test("guest entry, protected pages and empty filtered search", async ({ page }) 
   await expect(page).toHaveURL(/\/posts$/);
   await expect(page.getByRole("heading", { name: "抹茶の投稿" })).toBeVisible();
   await expect(page.getByRole("link", { name: "抹茶を探す" })).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "投稿の切り替え" });
+  await tabs.getByText("フォロー中").click();
+  await expect(page.getByText("ログインすると、フォロー中の人の投稿を見られます。")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await tabs.getByText("すべて").click();
+  await expect(page).toHaveURL(/\/posts$/);
   const nav = page.getByRole("navigation", { name: "メインメニュー" });
   const highlight = () => nav.evaluate(element => {
     const style = getComputedStyle(element, "::before");
@@ -216,10 +222,19 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     await authorLink.click();
     await reader.getByRole("button", { name: "フォロー", exact: true }).click();
     await expect(reader.getByRole("button", { name: "フォロー解除", exact: true })).toBeVisible();
+    const profileUrl = reader.url();
+    await reader.goto("/posts");
+    await reader.getByRole("link", { name: "フォロー中", exact: true }).click();
+    await expect(reader.getByRole("article", { name: title, exact: true })).toBeVisible();
+    await expect(reader.getByRole("article", { name: /ページ送り用抹茶/ })).toHaveCount(0);
     await reader.reload();
+    await expect(reader.getByRole("link", { name: "フォロー中", exact: true })).toHaveAttribute("aria-current", "page");
+    await reader.goto(profileUrl);
     await reader.getByRole("button", { name: "フォロー解除", exact: true }).click();
     await expect(reader.getByRole("button", { name: "フォロー", exact: true })).toBeVisible();
 
+    await reader.goto("/posts?feed=following");
+    await expect(reader.getByText("フォロー中の人の投稿はまだありません。")).toBeVisible();
     const galleryEdit = "/post/legacy-gallery-" + testInfo.project.name + "/edit";
     await reader.goto(galleryEdit);
     await expect(reader.getByRole("button", { name: "濃さ 3", exact: true })).toHaveAttribute("aria-pressed", "true");
