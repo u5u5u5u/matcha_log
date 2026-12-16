@@ -11,7 +11,7 @@ export async function findSavedPlaces(db: AppDatabase, query: string, near?: Coo
     : undefined;
   const latDelta = near && sql`(${shops.lat} - ${near.lat})`;
   const lngDelta = near && sql`(${shops.lng} - ${near.lng})`;
-  const distance = latDelta && lngDelta && sql`${latDelta} * ${latDelta} + ${lngDelta} * ${lngDelta}`;
+  const distance = near && latDelta && lngDelta && sql`${latDelta} * ${latDelta} + ${lngDelta} * ${lngDelta} * ${Math.cos(near.lat * Math.PI / 180) ** 2}`;
   const rows = await db.select({
     id: shops.id, name: shops.name, address: shops.address, lat: shops.lat, lng: shops.lng,
     prefecture: shops.prefecture, municipality: shops.municipality, geoapifyId: shops.geoapifyId,

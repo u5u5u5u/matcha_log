@@ -162,3 +162,10 @@
 }
 
 .attribution a { text-decoration: underline; }
+
+.distance {
+  flex: none;
+  margin-left: auto;
+  color: #455b33;
+  font-variant-numeric: tabular-nums;
+}
