@@ -3,6 +3,7 @@
   flex-direction: column;
   align-items: flex-start;
   .readMoreButton {
+    min-height: 44px;
     background: none;
     border: none;
     color: var(--color-main-dark);

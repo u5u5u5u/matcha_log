@@ -394,3 +394,14 @@
     right: -4px;
   }
 }
+
+.replaceImage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  &:focus-visible { outline: 3px solid #334c1b; outline-offset: -4px; }
+}

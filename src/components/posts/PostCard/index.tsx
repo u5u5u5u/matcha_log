@@ -28,7 +28,7 @@ const PostCard = ({ post, myId, onOpenPost, onUpdate, onDelete }: PostCardProps)
               <Link href={`/user/${post.user.id}`}>
                 <Image
                   src={post.user.iconUrl || "/file.svg"}
-                  alt="user icon"
+                  alt={`${post.user.name}のアイコン`}
                   width={24}
                   height={24}
                   className={styles.userIcon}
@@ -44,7 +44,10 @@ const PostCard = ({ post, myId, onOpenPost, onUpdate, onDelete }: PostCardProps)
         <div className={styles.imageWrapper}>
           <ImageGallery
             images={post.images}
-            alt="post image"
+            alt={`${post.title}の写真`}
+            postId={post.id}
+            linkToPost
+            onOpenPost={onOpenPost}
             width={300}
             height={300}
             className={styles.postCardImage}

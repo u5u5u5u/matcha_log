@@ -118,6 +118,38 @@ test("feed and filtered search append their next page and restore the position a
   await expect.poll(() => page.evaluate(y => Math.abs(window.scrollY - y), searchY)).toBeLessThan(24);
 });
 
+test("small-screen results and reversed range feedback", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/search");
+  const first = page.locator('main a[href^="/post/"]').first();
+  await expect(first).toBeVisible();
+  const top = (await first.boundingBox())!.y;
+  expect(top).toBeLessThan((await page.locator("footer nav").boundingBox())!.y - 30);
+  await page.getByText("店舗・味で絞り込む", { exact: true }).click();
+  await page.getByLabel("濃さの下限").fill("5");
+  await page.getByLabel("濃さの上限").fill("1");
+  await page.locator("details").getByRole("button", { name: "検索する" }).click();
+  await expect(page.getByText("濃さの下限と上限を入れ替えて検索しました。")).toBeVisible();
+  await expect(page.getByLabel("濃さの下限")).toHaveValue("1");
+  await expect(page.getByLabel("濃さの上限")).toHaveValue("5");
+  expect(await page.locator("main input:not([type=radio]), main select").evaluateAll(
+    els => els.every(el => parseFloat(getComputedStyle(el).fontSize) >= 16))).toBe(true);
+});
+
+test("feed photo navigation preserves position in both directions", async ({ page }, info) => {
+  await page.goto("/posts");
+  const card = page.getByRole("article", { name: info.project.name === "mobile" ? "旧ギャラリースマホ" : "旧ギャラリーPC" });
+  const photo = card.getByRole("link", { name: /写真から詳細を開く/ });
+  await card.getByRole("button", { name: "画像 2に移動" }).click();
+  await expect(photo.locator("img")).toHaveAttribute("alt", /2枚目$/);
+  await photo.click();
+  await expect(page).toHaveURL(/post\/legacy-gallery-/);
+  await expect(page.getByRole("button", { name: "画像 2に移動" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "画像 3に移動" }).click();
+  await page.getByRole("button", { name: "戻る" }).click();
+  await expect(card.getByRole("button", { name: "画像 3に移動" })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("direct post returns to the feed and gallery targets are separate", async ({ page }, testInfo) => {
   let resume!: () => void;
   const delayed = new Promise<void>(resolve => { resume = resolve; });
@@ -158,6 +190,23 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   await expect(page.getByText(name, { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "プロフィールを編集" })).toBeVisible();
   await expect(page.getByRole("button", { name: "ログアウト" })).toBeVisible();
+  const pencil = await page.getByRole("link", { name: "プロフィールを編集" }).boundingBox();
+  expect(Math.min(pencil!.width, pencil!.height)).toBeGreaterThanOrEqual(44);
+  const logout = page.getByRole("banner").getByRole("button", { name: "ログアウト" });
+  await logout.click();
+  const dialog = page.getByRole("dialog", { name: "ログアウト確認" });
+  await expect(dialog.getByRole("button", { name: "閉じる" })).toBeFocused();
+  await dialog.getByRole("button", { name: "キャンセル" }).press("Tab");
+  expect(await page.evaluate(() => !document.activeElement?.closest("main"))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(logout).toBeFocused();
+  await page.getByRole("link", { name: "プロフィールを編集" }).click();
+  const icon = page.getByRole("button", { name: "プロフィール画像を選択" });
+  await icon.focus();
+  const chooser = page.waitForEvent("filechooser");
+  await icon.press("Enter");
+  await (await chooser).setFiles([]);
   const previousCookies = await context.cookies();
 
   await page.goto("/post/new");
@@ -167,6 +216,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   for (const [width, height] of [[320, 568], [360, 800], [390, 844], [430, 932]]) {
     await page.setViewportSize({ width, height });
     await page.getByRole("button", { name: "投稿する" }).click();
+    await expect(page.getByText("写真を1枚以上追加してください。")).toBeVisible();
     await expect(page.getByText("品名を入力してください。")).toBeVisible();
     await expect(page.getByLabel("品名", { exact: true })).toBeFocused();
     await expect.poll(() => page.locator('label[for="title"]').evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(80);
@@ -205,6 +255,11 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   )).toBeGreaterThan(0);
   await page.getByRole("button", { name: "ドリンク", exact: true }).click();
   await page.context().grantPermissions([]);
+  await page.getByRole("button", { name: /場所を追加/ }).click();
+  await expect(page.getByRole("dialog", { name: "場所を追加" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog", { name: "場所を追加" })).toHaveCount(0);
+  await expect(page.getByLabel("品名")).toHaveValue(title);
   await page.getByRole("button", { name: /場所を追加/ }).click();
   await expect(page.getByText(/現在地を取得できませんでした/)).toBeVisible();
   await page.getByRole("searchbox", { name: "場所を検索" }).fill("ページ送り茶房");

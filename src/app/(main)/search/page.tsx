@@ -156,6 +156,13 @@ export default async function SearchPage({
   const bitternessRange = normalizeRange(bMin, bMax);
   const sweetnessRange = normalizeRange(sMin, sMax);
 
+  const reversed = [
+    ["濃さ", richnessMinValue, richnessMaxValue],
+    ["苦さ", bMin, bMax],
+    ["甘さ", sMin, sMax],
+  ].filter(([, low, high]) => (normalizeScore(low) ?? 1) > (normalizeScore(high) ?? TASTE_MAX))
+    .map(([label]) => label);
+
   const filters = { textQuery, shopQuery, prefecture, municipality, category, richnessRange, bitternessRange, sweetnessRange };
   const viewKey = `search:${JSON.stringify(filters)}`;
   const db = await getDb();
@@ -209,6 +216,11 @@ export default async function SearchPage({
               </button>
             </div>
 
+            {reversed.length > 0 && (
+              <p role="status" className={styles.correction}>
+                {reversed.join("・")}の下限と上限を入れ替えて検索しました。
+              </p>
+            )}
             <fieldset className={styles.categoryFilter}>
               <legend>カテゴリ</legend>
               <div className={styles.categoryOptions}>

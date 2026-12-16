@@ -33,6 +33,7 @@ export default function PostForm({ accountId, post }: { accountId: string; post?
   const [previousDraft, setPreviousDraft] = useState<PostDraft | null>();
   const [draftStatus, setDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [processingImages, setProcessingImages] = useState(false);
   const draftKey = JSON.stringify([accountId, post?.id ?? "new"]);
@@ -99,7 +100,10 @@ export default function PostForm({ accountId, post }: { accountId: string; post?
     setError(null);
 
     if (photos.urls.length + photos.files.length === 0) {
-      setError("写真を1枚以上追加してください。");
+      setAttempted(true);
+      const add = event.currentTarget.querySelector<HTMLButtonElement>('button[aria-label="画像を追加"]');
+      add?.focus({ preventScroll: true });
+      add?.scrollIntoView({ block: "center" });
       return;
     }
     const form = new FormData(event.currentTarget);
@@ -158,7 +162,7 @@ export default function PostForm({ accountId, post }: { accountId: string; post?
 
   const blocked = saving || previousDraft !== null;
   return (
-    <form className={styles.form} onSubmit={handleSubmit}>
+    <form className={styles.form} onSubmit={handleSubmit} onInvalidCapture={() => setAttempted(true)}>
       <h1>{post ? "投稿を編集" : "新しい投稿"}</h1>
       <p className={styles.instructions}>写真・品名・カテゴリは必須です。</p>
       {previousDraft && (
@@ -181,6 +185,9 @@ export default function PostForm({ accountId, post }: { accountId: string; post?
           onUpload={photos => changeDraft({ photos })}
           onProcessingChange={setProcessingImages} disabled={blocked} />
 
+        {attempted && !photos.urls.length && !photos.files.length && (
+          <p className={styles.error} role="alert">写真を1枚以上追加してください。</p>
+        )}
         <TitleField value={fields.title} onChange={updateText} />
         <CategoryField value={fields.category}
           onChange={category => changeDraft({ fields: { ...currentDraft.current.fields, category } })} />

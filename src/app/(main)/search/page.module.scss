@@ -42,7 +42,7 @@
   padding: 0 14px;
   background: #fffffd;
   color: #20270d;
-  font-size: 0.96rem;
+  font-size: 1rem;
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
@@ -59,7 +59,7 @@
   min-height: 48px;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(135deg, #91a13f 0%, #718033 100%);
+  background: #435c22;
   color: #fff;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -135,7 +135,7 @@
     background: #fff;
     color: #20270d;
     font: inherit;
-    font-size: 0.84rem;
+    font-size: 1rem;
   }
 }
 
@@ -224,7 +224,7 @@
     padding: 0 10px;
     background: #fff;
     color: #20270d;
-    font-size: 0.9rem;
+    font-size: 1rem;
 
     &:focus {
       outline: none;
@@ -403,4 +403,33 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+.correction {
+  margin-top: 8px;
+  padding: 8px;
+  color: #394c20;
+  background: #eff4df;
+  border-radius: 8px;
+}
+
+@media (max-width: 430px) {
+  .page { padding: 8px 8px 32px; }
+  .container { gap: 8px; }
+  .searchPanel { padding: 10px; }
+  .categoryFilter, .regionFilter, .detailAccordion { margin-top: 6px; }
+  .categoryOptions {
+    gap: 2px;
+    justify-content: space-between;
+    label { min-height: 44px; gap: 4px; padding: 0 2px; }
+  }
+  .regionFilter legend, .categoryFilter legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .regionFilter select { padding-inline: 3px; }
+  .detailSummary { padding: 10px; }
 }
