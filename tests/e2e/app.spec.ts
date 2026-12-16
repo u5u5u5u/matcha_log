@@ -197,7 +197,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   const dialog = page.getByRole("dialog", { name: "ログアウト確認" });
   await expect(dialog.getByRole("button", { name: "閉じる" })).toBeFocused();
   await dialog.getByRole("button", { name: "キャンセル" }).press("Tab");
-  expect(await page.evaluate(() => !document.activeElement?.closest("main"))).toBe(true);
+  await expect(dialog.getByRole("button", { name: "閉じる" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(logout).toBeFocused();

@@ -15,12 +15,14 @@ export default function Modal({ isOpen, onClose, title, children }: ModalProps) 
   React.useLayoutEffect(() => {
     const dialog = ref.current;
     if (!isOpen || !dialog) return;
+    const trigger = document.activeElement;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     dialog.showModal();
     return () => {
       dialog.close();
       document.body.style.overflow = overflow;
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
     };
   }, [isOpen]);
 
@@ -28,6 +30,18 @@ export default function Modal({ isOpen, onClose, title, children }: ModalProps) 
 
   return (
     <dialog ref={ref} aria-label={title} className={styles.overlay}
+      onKeyDown={event => {
+        if (event.key !== "Tab") return;
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+          'button, a[href], input, select, textarea, [tabindex]',
+        )).filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length);
+        const first = items[0];
+        const last = items.at(-1);
+        if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }}
       onCancel={event => { event.preventDefault(); onClose(); }}
       onClick={onClose}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
