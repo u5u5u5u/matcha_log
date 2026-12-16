@@ -4,7 +4,7 @@ import { regionLabel, shopMapUrl } from "@/lib/places";
 import { formatTaste, tasteAxes } from "@/lib/taste";
 import type { Post } from "@/types/post";
 import React from "react";
-import Image from "next/image";
+import ImageGallery from "@/components/posts/ImageGallery";
 import dynamic from "next/dynamic";
 import ShareSheet from "./ShareSheet";
 import LikeButton from "./LikeButton";
@@ -24,53 +24,18 @@ export default function PostDetailClient({
   likeCount, initialLiked, editable,
 }: PostDetailClientProps) {
   return (
-    <div style={{ maxWidth: 600, margin: "40px auto" }}>
-      <h2 style={{ fontSize: "1.5rem", fontWeight: "bold", marginBottom: 24 }}>
+    <div className={styles.detail}>
+      <h2 style={{ fontSize: "1.5rem", fontWeight: "bold", marginBottom: 6 }}>
         {post.title}
       </h2>
       <div style={{ marginBottom: 8, color: "#666" }}>
         {post.category === "SWEET" ? "スイーツ" : "ドリンク"}
       </div>
-      <div
-        style={{ marginBottom: 16, display: "flex", gap: 8, flexWrap: "wrap" }}
-      >
-        {post.images.length > 0 ? (
-          post.images.map((img) => (
-            <div
-              key={img.id}
-              style={{
-                width: "120px",
-                height: "120px",
-                aspectRatio: "1 / 1",
-                overflow: "hidden",
-                borderRadius: "12px",
-              }}
-            >
-              <Image
-                src={img.url}
-                alt="thumb"
-                width={120}
-                height={120}
-                style={{ objectFit: "cover", width: "100%", height: "100%" }}
-              />
-            </div>
-          ))
-        ) : (
-          <div
-            style={{
-              width: 120,
-              height: 120,
-              background: "#eee",
-              borderRadius: 12,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            No Image
-          </div>
-        )}
-      </div>
+      {post.images.length > 0 && (
+        <div className={styles.photo}>
+          <ImageGallery dotsBelow images={post.images} alt={post.title} width={800} height={800} className={styles.image} />
+        </div>
+      )}
       <ul aria-label="味指数" style={{ display: "flex", flexWrap: "wrap", gap: 12, listStyle: "none" }}>
         {tasteAxes.map(({ key, label }) => (
           <li key={key}>{label} {formatTaste(post[key])}</li>
@@ -88,13 +53,13 @@ export default function PostDetailClient({
           : "（なし）"}
       </div>
       <PostLocation shop={post.shop} />
-      <div style={{ margin: "12px 0", color: "#888" }}>
+      <div style={{ margin: "12px 0", color: "#50594a" }}>
         投稿者: {post.user?.name || "匿名ユーザー"}
       </div>
       {editable && <div style={{ marginTop: 24 }}>
         <a
           href={`/post/${post.id}/edit`}
-          style={{ color: "#1e8e3e", marginRight: 16 }}
+          style={{ color: "#285827", marginRight: 16 }}
         >
           編集
         </a>

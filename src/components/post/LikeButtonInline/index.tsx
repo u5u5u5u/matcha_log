@@ -37,6 +37,9 @@ export default function LikeButtonInline({
 
   return (
     <button
+      type="button"
+      aria-pressed={liked}
+      aria-label={`いいね ${likeCount}件`}
       onClick={handleLike}
       disabled={loading}
       className={liked ? styles.likeButton : styles.unlikeButton}

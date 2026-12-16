@@ -94,7 +94,7 @@ export default function PageClient({
             <div className={styles.userName}>
               <p>{userName}</p>
               <div>
-                <Link href="/me/edit">
+                <Link href="/me/edit" aria-label="プロフィールを編集">
                   <SquarePen />
                 </Link>
               </div>

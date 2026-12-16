@@ -22,33 +22,39 @@
 }
 
 .dotsContainer {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  justify-content: center;
-  gap: 4px;
-  margin-top: 8px;
+  width: max-content;
+  max-width: 100%;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 90%);
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
   border-radius: 50%;
-  border: none;
-  background: rgba(0, 0, 0, 0.3);
   cursor: pointer;
-  transition: background 0.3s ease;
 
-  &.active {
-    background: rgba(0, 0, 0, 0.7);
+  &::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #797e72;
   }
 
-  &:hover {
-    background: rgba(0, 0, 0, 0.5);
+  &.active::before {
+    background: #1e310c;
+    box-shadow: 0 0 0 2px white, 0 0 0 3px #1e310c;
   }
-}
-
-/* 画像が1枚の場合はドットを非表示 */
-.imageGallery:has(.dotsContainer .dot:only-child) .dotsContainer {
-  display: none;
 }
 
 /* 画像のドラッグ防止 */
@@ -58,4 +64,36 @@
   -webkit-user-drag: none;
   -moz-user-select: none;
   -ms-user-select: none;
+}
+
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  &[aria-busy="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, #e5e9df 30%, #f5f7f2 50%, #e5e9df 70%);
+    background-size: 220% 100%;
+    pointer-events: none;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: shimmer 1.4s linear infinite;
+    }
+  }
+}
+
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+.imageGallery[data-dots-below="true"] {
+  height: auto;
+  .imageContainer { height: auto; aspect-ratio: 1; }
+  .dotsContainer {
+    position: static;
+    transform: none;
+    margin: auto;
+    background: transparent;
+  }
 }

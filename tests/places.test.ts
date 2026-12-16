@@ -87,3 +87,8 @@ test("Japanese address formatting keeps street names and postal codes", () => {
     "長崎県長崎市 浜町 浜町アーケード 〒850-8685");
   assert.equal(japaneseAddress("新宿区, Tokyo, 日本"), "東京都新宿区");
 });
+
+test("nearby addresses without prefectures preserve supplied locality data", () => {
+  assert.equal(japaneseAddress("国道201号, 伊岐須, 飯塚市, 820-0017"), "飯塚市 伊岐須 国道201号 〒820-0017");
+  assert.equal(japaneseAddress("国道201号, 横田, 飯塚市, 片島三丁目 820-0017"), "飯塚市 片島三丁目 横田 国道201号 〒820-0017");
+});

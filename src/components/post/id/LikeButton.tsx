@@ -28,10 +28,14 @@ export default function LikeButton({
 
   return (
     <button
+      type="button"
+      aria-pressed={liked}
+      aria-label={`いいね ${likeCount}件`}
       onClick={handleLike}
       disabled={loading}
       style={{
-        color: liked ? "#e53935" : "#888",
+        color: liked ? "#a70f35" : "#424d36",
+        minWidth: 44, minHeight: 44, justifyContent: "center",
         fontWeight: "bold",
         fontSize: "1.1rem",
         background: "none",
