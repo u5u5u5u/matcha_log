@@ -1,7 +1,7 @@
 "use server";
 
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { writePost } from "@/lib/data/write-post";
@@ -9,15 +9,20 @@ import { parsePost } from "@/lib/data/post-input";
 import { getGeoapifyPlace } from "@/lib/data/geoapify";
 import { readLikeCount, readPostPage, readPosts } from "@/lib/data/posts";
 import { getDb } from "@/lib/db";
-import { images, likes, posts, shops } from "@/lib/db/schema";
+import { follows, images, likes, posts, shops } from "@/lib/db/schema";
 import { assertAttachableMedia, releaseRemovedMedia } from "@/lib/media";
 import type { PostCursor } from "@/types/post";
 
-export async function getPosts(after?: PostCursor) {
+export async function getPosts(after?: PostCursor, following = false) {
   try {
     const viewer = await getCurrentUser();
     const db = await getDb();
-    const page = await readPostPage(db, { take: 10, viewerId: viewer?.id, after });
+    if (following && !viewer) return { posts: [], nextCursor: null, myId: null };
+    const where = following && viewer
+      ? inArray(posts.userId, db.select({ id: follows.followingId }).from(follows)
+        .where(eq(follows.followerId, viewer.id)))
+      : undefined;
+    const page = await readPostPage(db, { where, take: 10, viewerId: viewer?.id, after });
     return { ...page, myId: viewer?.id ?? null };
   } catch {
     return { error: "投稿の取得に失敗しました" };

@@ -6,8 +6,12 @@ import styles from "./page.module.scss";
 
 export const dynamic = "force-dynamic";
 
-export default async function PostListPage() {
-  const result = await getPosts();
+export default async function PostListPage({ searchParams }: {
+  searchParams: Promise<{ feed?: string | string[] }>;
+}) {
+  const feed = (await searchParams).feed;
+  const following = (Array.isArray(feed) ? feed[0] : feed) === "following";
+  const result = await getPosts(undefined, following);
   return (
     <>
       <div className={styles.heading}>
@@ -17,7 +21,7 @@ export default async function PostListPage() {
           抹茶を探す
         </Link>
       </div>
-      <PostListClient result={result} />
+      <PostListClient result={result} following={following} />
     </>
   );
 }
