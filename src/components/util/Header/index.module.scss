@@ -38,7 +38,8 @@
 }
 
 .headerLogout {
-  > button, > a button { color: inherit; min-width: 44px; }
+  > button, > a { color: inherit; min-width: 44px; min-height: 44px; }
+  > a { display: grid; place-items: center; }
   position: absolute;
   right: 0;
   padding: 0 16px;

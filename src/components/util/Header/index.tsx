@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import LogoutButton from "@/components/util/LogoutButton";
-import { Button } from "@/components/util/button";
 import { ArrowLeft, LogIn } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import Image from "next/image";
@@ -55,10 +54,8 @@ export default function Header() {
           </div>
         ) : (
           <div className={styles.headerLogout}>
-            <Link href="/login">
-              <Button type="button" variant="ghost" aria-label="ログイン">
-                <LogIn size={24} strokeWidth={3} />
-              </Button>
+            <Link href="/login" aria-label="ログイン">
+              <LogIn size={24} strokeWidth={3} aria-hidden="true" />
             </Link>
           </div>
         )}
