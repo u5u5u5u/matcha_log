@@ -48,33 +48,10 @@ const ImageGallery = ({
     setImageErrors((prev) => ({ ...prev, [index]: true }));
   };
 
-  // 適切な画像コンポーネントを返す関数
-  const renderImage = (url: string, index: number, alt: string) => {
-    if (isHeicUrl(url)) {
-      // HEICファイルの場合はHeicImageコンポーネントを使用（元のURLを直接渡す）
-      return (
-        <HeicImage
-          src={url}
-          alt={alt}
-          width={width}
-          height={height}
-          className={className}
-          onError={() => handleImageError(index)}
-        />
-      );
-    } else {
-      return (
-        <Image
-          src={url}
-          alt={alt}
-          width={width}
-          height={height}
-          className={className}
-          onError={() => handleImageError(index)}
-        />
-      );
-    }
-  };
+  const renderImage = (url: string, index: number, alt: string) => (
+    <Photo key={url} src={url} alt={alt} width={width} height={height}
+      className={className} onError={() => handleImageError(index)} />
+  );
 
   if (images.length === 1) {
     if (imageErrors[0]) {
@@ -109,7 +86,6 @@ const ImageGallery = ({
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    e.preventDefault();
     e.stopPropagation();
 
     if (!isDragging.current) return;
@@ -143,7 +119,6 @@ const ImageGallery = ({
   };
 
   const handleMouseUp = (e: React.MouseEvent) => {
-    e.preventDefault();
     e.stopPropagation();
 
     if (!isDragging.current) return;
@@ -193,6 +168,8 @@ const ImageGallery = ({
         {images.map((_, index) => (
           <button
             key={index}
+            type="button"
+            aria-pressed={index === currentIndex}
             className={`${styles.dot} ${
               index === currentIndex ? styles.active : ""
             }`}
@@ -206,3 +183,25 @@ const ImageGallery = ({
 };
 
 export default ImageGallery;
+
+type PhotoProps = {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+  className?: string;
+  onError?: () => void;
+};
+
+export function Photo({ onError, ...props }: PhotoProps) {
+  const [ready, setReady] = useState(false);
+  const Picture = isHeicUrl(props.src) ? HeicImage : Image;
+  return (
+    <span className={styles.frame} aria-busy={!ready}>
+      <Picture {...props} onLoad={() => setReady(true)} onError={() => {
+        setReady(true);
+        onError?.();
+      }} />
+    </span>
+  );
+}

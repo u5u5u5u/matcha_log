@@ -112,25 +112,57 @@ test("feed and filtered search append their next page and restore the position a
   await lastResult.click();
   await expect(page).toHaveURL(/\/post\/pagination-27$/);
   await expect(page.getByRole("heading", { name: "ページ送り用抹茶 27" })).toBeVisible();
-  await page.goBack();
+  await page.getByRole("button", { name: "戻る" }).click();
   await expect(page).toHaveURL(/\/search\?/);
   await expect(results).toHaveCount(25);
   await expect.poll(() => page.evaluate(y => Math.abs(window.scrollY - y), searchY)).toBeLessThan(24);
+});
+
+test("direct post returns to the feed and gallery targets are separate", async ({ page }, testInfo) => {
+  await page.goto("/post/legacy-gallery-" + testInfo.project.name);
+  const dots = page.getByRole("button", { name: /^画像 [0-9]+に移動$/ });
+  await expect(dots).toHaveCount(5);
+  const boxes = await dots.evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()));
+  for (let i = 0; i < boxes.length; i++) {
+    expect(boxes[i].width).toBeGreaterThanOrEqual(44);
+    if (i > 0) expect(boxes[i].left).toBeGreaterThanOrEqual(boxes[i - 1].right);
+  }
+  await dots.nth(1).click();
+  await expect(dots.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "戻る" }).click();
+  await expect(page).toHaveURL(/\/posts$/);
 });
 
 test("synthetic account, image post lifecycle and session revocation", async ({ page, context, browser, baseURL }, testInfo) => {
   const { name } = testAccounts.author;
   await signIn(page, testAccounts.author);
   const id = randomUUID();
-  const title = "抹茶ラテ-" + id;
+  const title = "抹茶ラテ-" + id.replaceAll("-", "") + "A".repeat(12);
   const shop = "テスト茶房-" + id.slice(0, 6);
   await page.goto("/me");
   await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "プロフィールを編集" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ログアウト" })).toBeVisible();
   const previousCookies = await context.cookies();
 
   await page.goto("/post/new");
   await expect(page.getByLabel("品名")).toBeEnabled();
   await expect(page.getByRole("button", { name: "投稿する" })).toBeVisible();
+  const originalSize = page.viewportSize()!;
+  for (const [width, height] of [[320, 568], [360, 800], [390, 844], [430, 932]]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("button", { name: "投稿する" }).click();
+    await expect(page.getByText("品名を入力してください。")).toBeVisible();
+    await expect(page.getByLabel("品名", { exact: true })).toBeFocused();
+    await expect.poll(() => page.locator('label[for="title"]').evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(80);
+    for (const name of ["濃さ", "甘さ", "苦さ"]) {
+      const buttons = page.getByRole("group", { name, exact: true }).getByRole("button");
+      const rows = await buttons.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+      expect(rows).toHaveLength(5);
+      expect(new Set(rows).size).toBe(1);
+    }
+  }
+  await page.setViewportSize(originalSize);
   await page.locator('input[type="file"]').setInputFiles({
     name: "matcha.png",
     mimeType: "image/png",
@@ -166,6 +198,18 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   await page.getByRole("button", { name: "投稿する" }).click();
   await expect(page).toHaveURL(/\/posts$/);
   await expect(page.getByText(title, { exact: true })).toBeVisible();
+  const card = page.getByRole("article", { name: title, exact: true });
+  const like = card.getByRole("button", { name: /^いいね/ });
+  await expect(like).toBeVisible();
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    const label = await card.getByRole("link", { name: title, exact: true }).boundingBox();
+    const target = await like.boundingBox();
+    expect(target!.width).toBeGreaterThanOrEqual(44);
+    expect(target!.height).toBeGreaterThanOrEqual(44);
+    expect(label!.x + label!.width).toBeLessThanOrEqual(target!.x);
+  }
+  await page.setViewportSize(originalSize);
   await page.goto("/post/new");
   await expect(page.getByLabel("品名")).toBeEnabled();
   await expect(page.getByRole("button", { name: "下書きから再開" })).toHaveCount(0);
@@ -188,9 +232,11 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
   expect(mapUrl.searchParams.get("query")).toBe("福岡県 飯塚市 " + shop);
   await expect(page.getByRole("list", { name: "味指数" }).getByText("濃さ 5", { exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "味指数" }).getByText("苦さ 未評価", { exact: true })).toBeVisible();
-  await expect.poll(() => page.getByAltText("thumb").evaluate(
+  await expect.poll(() => page.getByAltText(title, { exact: true }).evaluate(
     image => (image as HTMLImageElement).naturalWidth,
   )).toBeGreaterThan(0);
+  await expect.poll(() => page.getByAltText(title, { exact: true }).evaluate(img => img.clientWidth)).toBeGreaterThan(250);
+  expect(await page.locator("main").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   const detailURL = page.url();
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", title + " | まちゃろぐ");
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https?:\/\//);
@@ -234,7 +280,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     await expect(reader.getByRole("button", { name: "フォロー", exact: true })).toBeVisible();
 
     await reader.goto("/posts?feed=following");
-    await expect(reader.getByText("フォロー中の人の投稿はまだありません。")).toBeVisible();
+    await expect(reader.getByText("フォロー中の投稿はまだありません。")).toBeVisible();
     const galleryEdit = "/post/legacy-gallery-" + testInfo.project.name + "/edit";
     await reader.goto(galleryEdit);
     await expect(reader.getByRole("button", { name: "濃さ 3", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -265,11 +311,11 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
 
     await reader.goto(detailURL);
     await expect(reader.getByRole("link", { name: "編集", exact: true })).toHaveCount(0);
-    await reader.getByRole("button", { name: "♡ 0" }).click();
-    await expect(reader.getByRole("button", { name: "♥ 1" })).toBeVisible();
+    await reader.getByRole("button", { name: "いいね 0件" }).click();
+    await expect(reader.getByRole("button", { name: "いいね 1件" })).toBeVisible();
     await reader.reload();
-    await reader.getByRole("button", { name: "♥ 1" }).click();
-    await expect(reader.getByRole("button", { name: "♡ 0" })).toBeVisible();
+    await reader.getByRole("button", { name: "いいね 1件" }).click();
+    await expect(reader.getByRole("button", { name: "いいね 0件" })).toBeVisible();
   } finally {
     await readerContext.close();
   }
@@ -295,7 +341,7 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
 
   await page.goto("/posts");
   await page.locator("header button").filter({ has: page.locator("svg.lucide-log-out") }).click();
-  await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+  await page.getByRole("dialog", { name: "ログアウト確認" }).getByRole("button", { name: "ログアウト", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await context.addCookies(previousCookies);
   await page.goto("/me");

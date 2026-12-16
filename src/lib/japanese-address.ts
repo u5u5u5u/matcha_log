@@ -31,7 +31,14 @@ export function japaneseAddress(address: string | null): string | null {
   const state = last.replace(/(?:^|\s)〒?\d{3}-\d{4}$/, "");
   const region = state || parts.at(-2);
   const pref = stateName(region) ?? prefectures.find(name => name === region);
-  if (!pref) return parts.map(japaneseAddressPart).join(", ") || address;
+  if (!pref) {
+    // Nearby results can end in a neighbourhood or a separate postal code.
+    const fields = [...parts.slice(0, -1), state].filter(Boolean).map(japaneseAddressPart);
+    const city = fields.findLastIndex(value => /[市区町村]$/u.test(value));
+    if (city <= 0) return parts.map(japaneseAddressPart).join(", ") || address;
+    const ordered = [...fields.slice(city), ...fields.slice(0, city).reverse()];
+    return [...ordered, postal && "〒" + postal].filter(Boolean).join(" ");
+  }
   const body = parts.slice(0, state ? -1 : -2).reverse().join(" ");
   return [pref + body, postal && "〒" + postal].filter(Boolean).join(" ");
 }

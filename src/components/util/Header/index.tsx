@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import LogoutButton from "@/components/util/LogoutButton";
 import { Button } from "@/components/util/button";
 import { ArrowLeft, LogIn } from "lucide-react";
@@ -13,6 +14,15 @@ export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
+  const previous = useRef(pathname);
+  const isDetail = /^\/post\/[^/]+$/.test(pathname) && pathname !== "/post/new";
+  // Persist list navigation on the detail entry, including across a reload.
+  useEffect(() => {
+    if (isDetail && (previous.current === "/posts" || previous.current === "/search")) {
+      history.replaceState({ ...history.state, matchaReturnToList: true }, "");
+    }
+    previous.current = pathname;
+  }, [pathname, isDetail]);
   // 投稿一覧ページでは戻るボタン非表示
   const isPostList = pathname === "/posts";
 
@@ -21,7 +31,7 @@ export default function Header() {
       <div className={styles.headerNav}>
         {!isPostList && (
           <button
-            onClick={() => router.back()}
+            onClick={() => isDetail && !history.state?.matchaReturnToList ? router.replace("/posts") : router.back()}
             aria-label="戻る"
             className={styles.headerBack}
           >
@@ -46,7 +56,7 @@ export default function Header() {
         ) : (
           <div className={styles.headerLogout}>
             <Link href="/login">
-              <Button type="button" variant="ghost">
+              <Button type="button" variant="ghost" aria-label="ログイン">
                 <LogIn size={24} strokeWidth={3} />
               </Button>
             </Link>

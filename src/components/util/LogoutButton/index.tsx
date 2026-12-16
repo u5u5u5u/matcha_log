@@ -27,6 +27,7 @@ export default function LogoutButton() {
       <Button
         type="button"
         variant="ghost"
+        aria-label="ログアウト"
         onClick={() => setIsModalOpen(true)}
       >
         <LogOut strokeWidth={3} />

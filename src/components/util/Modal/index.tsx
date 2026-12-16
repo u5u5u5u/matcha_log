@@ -10,7 +10,7 @@ type ModalProps = {
   children: React.ReactNode;
 };
 
-export default function Modal({ isOpen, onClose, children }: ModalProps) {
+export default function Modal({ isOpen, onClose, title, children }: ModalProps) {
   // ESCキーでモーダルを閉じる
   React.useEffect(() => {
     const handleEsc = (event: KeyboardEvent) => {
@@ -41,8 +41,8 @@ export default function Modal({ isOpen, onClose, children }: ModalProps) {
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <button className={styles.closeButton} onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={styles.modal} onClick={(e) => e.stopPropagation()}>
+        <button aria-label="閉じる" className={styles.closeButton} onClick={onClose}>
           <X size={24} strokeWidth={2} />
         </button>
         <div className={styles.content}>{children}</div>

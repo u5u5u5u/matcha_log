@@ -31,12 +31,13 @@
   justify-content: center;
   align-items: center;
   min-height: 50vh;
-  padding: 2rem;
+  padding: 1rem;
 }
 
 .noDataText {
   font-size: 1rem;
-  color: #6b7280;
+  color: #37402b;
+  text-wrap: balance;
 }
 
 .postList {
@@ -50,7 +51,10 @@
   a {
     display: inline-block;
     padding: 12px;
-    text-decoration: underline;
-    color: var(--color-main);
+    margin-top: 12px;
+    border-radius: 12px;
+    color: #20300f;
+    font-weight: bold;
+    background: var(--color-main);
   }
 }

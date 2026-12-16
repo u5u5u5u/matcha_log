@@ -1,6 +1,6 @@
 .header {
   position: fixed;
-  z-index: 200000000;
+  color: #20300f;
   display: flex;
   align-items: center;
   width: 100%;
@@ -19,11 +19,13 @@
 
 .headerBack {
   position: absolute;
-  left: 24px;
+  left: 12px;
+  width: 44px;
+  height: 44px;
   background: none;
   border: none;
   cursor: pointer;
-  color: #fff;
+  color: inherit;
 }
 
 .headerLogo {
@@ -36,6 +38,7 @@
 }
 
 .headerLogout {
+  > button, > a button { color: inherit; min-width: 44px; }
   position: absolute;
   right: 0;
   padding: 0 16px;
@@ -46,16 +49,16 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   width: min(228px, calc(100% - 120px));
-  color: white;
+  color: inherit;
   font-size: clamp(14px, 4vw, 17px);
 
   a {
     display: grid;
     place-items: center;
     min-height: 48px;
-    opacity: .8;
+    color: #2e391c;
   }
-  a[aria-current] { font-weight: 700; opacity: 1; }
+  a[aria-current] { font-weight: 700; color: #14200c; }
   &::after {
     content: "";
     position: absolute;

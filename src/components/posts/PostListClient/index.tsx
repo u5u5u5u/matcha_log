@@ -28,7 +28,7 @@ function PostFeed({ firstPage, myId, following }: { following: boolean; firstPag
       <div className={styles.noDataContainer}>
         <div className={styles.noDataText}>
           {following ? myId ? <>
-            <p>フォロー中の人の投稿はまだありません。</p>
+            <p>フォロー中の投稿はまだありません。</p>
             <Link href="/posts">すべての投稿を見る</Link>
           </> : <>
             <p>ログインすると、フォロー中の人の投稿を見られます。</p>

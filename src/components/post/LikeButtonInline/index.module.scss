@@ -1,8 +1,14 @@
+.likeButton, .unlikeButton {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
 .likeButton {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #ff0000;
+  color: #a70f35;
   font-weight: bold;
   background: none;
   border: none;
@@ -12,7 +18,7 @@
 .unlikeButton {
   display: flex;
   align-items: center;
-  gap: 4;
+  gap: 4px;
   color: #000000;
   font-weight: bold;
   background: none;

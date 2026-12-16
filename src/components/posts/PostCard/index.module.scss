@@ -1,4 +1,5 @@
 .postCard {
+  overflow-wrap: anywhere;
   margin-bottom: 16px;
   transition: opacity 0.3s ease;
 
@@ -63,7 +64,11 @@
     position: relative;
     gap: 8px;
 
+    > * { flex-shrink: 0; }
+
     .postCardName {
+      flex-shrink: 1;
+      min-width: 0;
       font-size: 1.2rem;
       font-weight: bold;
 
@@ -74,9 +79,10 @@
     }
 
     .postCardLikeButton {
-      position: absolute;
-      right: 0;
-      padding: 4px;
+      margin-left: auto;
+      flex: none;
+      min-width: 44px;
+      min-height: 44px;
     }
   }
 
@@ -92,7 +98,7 @@
     align-items: center;
     gap: 16px;
     font-size: 1.2rem;
-    color: var(--color-main-dark);
+    color: #414b35;
 
     p {
       display: flex;

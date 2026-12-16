@@ -1,13 +1,11 @@
 "use client";
 
-import HeicImage from "@/components/util/HeicImage";
+import { Photo } from "@/components/posts/ImageGallery";
 import PostPageFooter from "@/components/posts/PostPageFooter";
 import { usePostPages } from "@/components/posts/usePostPages";
 import { regionLabel } from "@/lib/places";
-import { isHeicUrl } from "@/lib/storageUrl";
 import { formatTaste, tasteAxes } from "@/lib/taste";
 import type { PostCursor, PostPage } from "@/types/post";
-import Image from "next/image";
 import Link from "next/link";
 import styles from "./page.module.scss";
 
@@ -54,10 +52,8 @@ export default function SearchResults({
               aria-describedby={summaryId}
             >
               <div className={styles.postPhoto}>
-                {photo && isHeicUrl(photo.url) ? (
-                  <HeicImage src={photo.url} alt="" width={320} height={320} className={styles.postImage} />
-                ) : photo ? (
-                  <Image src={photo.url} alt="" width={320} height={320} className={styles.postImage} />
+                {photo ? (
+                  <Photo key={photo.url} src={photo.url} alt="" width={320} height={320} className={styles.postImage} />
                 ) : (
                   <div className={styles.noImage}>写真なし</div>
                 )}

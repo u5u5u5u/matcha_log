@@ -103,14 +103,15 @@
   cursor: pointer;
   font-size: 1rem;
   font-weight: 500;
-  color: #fff;
+  color: #424c39;
   border-bottom: 2px solid var(--color-background);
   transition: all 0.2s;
 }
 
 .activeTab {
-  color: var(--color-main-dark);
-  border-bottom-color: var(--color-main-dark);
+  color: #17260f;
+  font-weight: 700;
+  border-bottom-color: #33481e;
 }
 
 .gridContainer {
