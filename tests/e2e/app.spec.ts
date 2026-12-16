@@ -359,6 +359,23 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
 
     await reader.goto("/posts?feed=following");
     await expect(reader.getByText("フォロー中の投稿はまだありません。")).toBeVisible();
+    await reader.goto("/me");
+    const metrics = reader.locator('[aria-label="味指数の平均"]');
+    await expect(metrics.locator("svg")).toHaveCount(3);
+    const initialViewport = reader.viewportSize()!;
+    for (const width of [320, 360, 390, 430]) {
+      await reader.setViewportSize({ width, height: 800 });
+      expect(await metrics.evaluate(row => {
+        const bounds = row.getBoundingClientRect();
+        return Array.from(row.querySelectorAll("svg")).every(svg => {
+          const circle = svg.getBoundingClientRect();
+          const value = svg.parentElement!.querySelector("span")!.getBoundingClientRect();
+          return circle.left >= bounds.left && circle.right <= bounds.right &&
+            Math.abs(circle.top + circle.height / 2 - value.top - value.height / 2) < 1;
+        });
+      })).toBe(true);
+    }
+    await reader.setViewportSize(initialViewport);
     const galleryEdit = "/post/legacy-gallery-" + testInfo.project.name + "/edit";
     await reader.goto(galleryEdit);
     await expect(reader.getByRole("button", { name: "濃さ 3", exact: true })).toHaveAttribute("aria-pressed", "true");
