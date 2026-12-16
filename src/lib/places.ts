@@ -37,3 +37,21 @@ export function shopMapUrl(shop: ShopPlace) {
     : [shop.address || regionLabel(shop), shop.name].filter(Boolean).join(" ");
   return "https://www.google.com/maps/search/?" + new URLSearchParams({ api: "1", query });
 }
+
+// Keep the precise browser location local. The API only needs rounded coordinates.
+export function rankPlaces(places: PlaceOption[], near?: Coordinates) {
+  const radians = Math.PI / 180;
+  return places.map(place => {
+    if (!near || place.lat === null || place.lng === null) return { place, meters: null };
+    const a = Math.sin((place.lat - near.lat) * radians / 2) ** 2
+      + Math.cos(near.lat * radians) * Math.cos(place.lat * radians)
+      * Math.sin((place.lng - near.lng) * radians / 2) ** 2;
+    return { place, meters: 12742000 * Math.asin(Math.sqrt(Math.min(1, a))) };
+  }).sort((a, b) => (a.meters ?? Infinity) - (b.meters ?? Infinity));
+}
+
+export function formatDistance(meters: number) {
+  if (meters < 10) return "10m未満";
+  if (meters < 995) return `約${Math.round(meters / 10) * 10}m`;
+  return `約${(meters / 1000).toFixed(meters < 10000 ? 1 : 0)}km`;
+}

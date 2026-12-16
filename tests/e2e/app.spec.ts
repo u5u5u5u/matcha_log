@@ -143,7 +143,12 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     image => (image as HTMLImageElement).naturalWidth,
   )).toBeGreaterThan(0);
   await page.getByRole("button", { name: "ドリンク", exact: true }).click();
+  await page.context().grantPermissions([]);
   await page.getByRole("button", { name: /場所を追加/ }).click();
+  await expect(page.getByText(/現在地を取得できませんでした/)).toBeVisible();
+  await page.getByRole("searchbox", { name: "場所を検索" }).fill("ページ送り茶房");
+  await expect(page.getByRole("button", { name: /ページ送り茶房.*東京都/ })).toBeVisible();
+  await page.getByRole("searchbox", { name: "場所を検索" }).clear();
   await page.getByRole("button", { name: "店名だけで記録" }).click();
   await page.getByLabel("店舗名").fill(shop);
   await page.getByLabel("都道府県（任意）").selectOption("福岡県");
@@ -201,7 +206,11 @@ test("synthetic account, image post lifecycle and session revocation", async ({ 
     await expect(previews).toHaveCount(5);
     const urls = () => previews.evaluateAll(images => images.map(image => image.getAttribute("src")));
     const originals = await urls();
+    await reader.context().grantPermissions(["geolocation"]);
+    await reader.context().setGeolocation({ latitude: 33.64, longitude: 130.68 });
     await reader.getByRole("button", { name: /場所を追加/ }).click();
+    await expect(reader.getByRole("button", { name: /ページ送り茶房.*約110m/ })).toBeVisible();
+    await expect(reader.getByRole("button", { name: /ページ送り茶房.*東京都/ })).toHaveCount(0);
     await reader.getByRole("searchbox", { name: "場所を検索" }).fill("ページ送り茶房");
     await expect(reader.getByRole("button", { name: /ページ送り茶房.*福岡県飯塚市/ })).toBeVisible();
     await reader.getByRole("button", { name: /ページ送り茶房.*東京都新宿区/ }).click();

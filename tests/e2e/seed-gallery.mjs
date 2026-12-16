@@ -38,9 +38,9 @@ try {
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO users(id, email, name)
       VALUES ('pagination-author', 'pagination@example.test', 'ページ送り検証')`),
-    env.DB.prepare(`INSERT INTO shops(id, name, name_search, address, prefecture, municipality)
-      VALUES ('pagination-shop', 'ページ送り茶房', 'ページ送り茶房', '福岡県飯塚市 テスト住所1', '福岡県', '飯塚市'),
-             ('pagination-shop-tokyo', 'ページ送り茶房', 'ページ送り茶房', '東京都新宿区 テスト住所2', '東京都', '新宿区')`),
+    env.DB.prepare(`INSERT INTO shops(id, name, name_search, address, prefecture, municipality, lat, lng)
+      VALUES ('pagination-shop', 'ページ送り茶房', 'ページ送り茶房', '福岡県飯塚市 テスト住所1', '福岡県', '飯塚市', 33.641, 130.68),
+             ('pagination-shop-tokyo', 'ページ送り茶房', 'ページ送り茶房', '東京都新宿区 テスト住所2', '東京都', '新宿区', 35.69, 139.7)`),
     env.DB.prepare(`
       WITH RECURSIVE sequence(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM sequence WHERE n < 28)
       INSERT INTO posts(id, title, title_search, category, bitterness, richness, sweetness, user_id, shop_id, created_at)

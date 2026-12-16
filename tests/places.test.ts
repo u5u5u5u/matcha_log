@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { findGeoapifyPlaces, getGeoapifyPlace } from "../src/lib/data/geoapify";
-import { shopMapUrl } from "../src/lib/places";
+import { formatDistance, rankPlaces, shopMapUrl, type PlaceOption } from "../src/lib/places";
 
 const properties = {
   place_id: "iizuka-teahouse", name: "テスト茶房",
@@ -45,4 +45,19 @@ test("saving a venue selects the provider's canonical details and map query", as
   assert.equal(new URL(shopMapUrl({
     ...place, lat: null, lng: null, address: null,
   })).searchParams.get("query"), "福岡県 飯塚市 テスト茶房");
+});
+
+test("nearby results interleave saved and external venues, with missing coordinates last", () => {
+  const saved: PlaceOption = {
+    source: "saved", id: "a", name: "茶房", lat: 33.651, lng: 130.68,
+    geoapifyId: null, address: null, prefecture: null, municipality: null,
+  };
+  const places: PlaceOption[] = [
+    { ...saved, id: "unknown", lat: null }, saved,
+    { ...saved, source: "geoapify", id: "b", lat: 33.641 },
+  ];
+  const ranked = rankPlaces(places, { lat: 33.64, lng: 130.68 });
+  assert.deepEqual(ranked.map(row => row.place.id), ["b", "a", "unknown"]);
+  assert.deepEqual(ranked.map(row => row.meters === null ? null : formatDistance(row.meters)), ["約110m", "約1.2km", null]);
+  assert.deepEqual(rankPlaces(places).map(row => row.place), places);
 });

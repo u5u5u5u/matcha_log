@@ -1,9 +1,9 @@
 "use client";
 
 import { ChevronRight, MapPin, Navigation, Search, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
-  maxPlaceQueryLength, prefectures, regionLabel, type Coordinates, type PlaceSearchResult, type PostPlace,
+  formatDistance, rankPlaces, maxPlaceQueryLength, prefectures, regionLabel, type Coordinates, type PlaceSearchResult, type PostPlace,
 } from "@/lib/places";
 import styles from "./PlacePicker.module.scss";
 
@@ -42,7 +42,7 @@ function PlaceDialog({ current, onClose, onSelect }: {
   const titleId = useId();
   const [query, setQuery] = useState("");
   const [near, setNear] = useState<Coordinates>();
-  const [locating, setLocating] = useState(false);
+  const [locating, setLocating] = useState(true);
   const [locationError, setLocationError] = useState(false);
   const [result, setResult] = useState<PlaceSearchResult | null>(null);
   const [lookupError, setLookupError] = useState(false);
@@ -60,7 +60,7 @@ function PlaceDialog({ current, onClose, onSelect }: {
   }, []);
 
   useEffect(() => {
-    if (manual) return;
+    if (manual || (locating && !query.trim())) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ q: query.trim() });
     if (near) {
@@ -78,15 +78,16 @@ function PlaceDialog({ current, onClose, onSelect }: {
       }
     }, query.trim() ? 320 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [manual, near, query]);
+  }, [manual, near, query, locating]);
 
   function resetResults() {
     setResult(null);
     setLookupError(false);
   }
 
-  function locate() {
+  const locate = useCallback(() => {
     if (!navigator.geolocation) {
+      setLocating(false);
       setLocationError(true);
       return;
     }
@@ -100,7 +101,12 @@ function PlaceDialog({ current, onClose, onSelect }: {
       setLocating(false);
       setLocationError(true);
     }, { timeout: 6500, maximumAge: 120_000 });
-  }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(locate, 0);
+    return () => clearTimeout(timer);
+  }, [locate]);
 
   function choose(place: PostPlace | null) {
     onSelect(place);
@@ -169,18 +175,18 @@ function PlaceDialog({ current, onClose, onSelect }: {
             <div className={styles.actions}>
               <button type="button" className={styles.action} disabled={locating || Boolean(near)} onClick={locate}>
                 <Navigation size={17} aria-hidden="true" />
-                {locating ? "現在地を取得中…" : "現在地周辺"}
+                {locating ? "現在地を取得中…" : near ? "現在地から近い順" : "現在地周辺"}
               </button>
               {near && <button type="button" className={styles.action} onClick={() => {
                 resetResults();
                 setNear(undefined);
-              }}>地域の指定を外す</button>}
+              }}>現在地を使わない</button>}
             </div>
             {locationError && <p role="status" className={styles.status}>現在地を取得できませんでした。店名や地域で検索できます。</p>}
             {lookupError ? (
               <p role="status" className={styles.status}>場所を検索できませんでした。店名を入力して続けられます。</p>
             ) : !result ? (
-              <p role="status" className={styles.status}>場所を検索中…</p>
+              <p role="status" className={styles.status}>{locating && !query.trim() ? "近くのお店を探しています…" : "場所を検索中…"}</p>
             ) : (
               <>
                 {result.places.length === 0 && <p role="status" className={styles.status}>
@@ -188,7 +194,7 @@ function PlaceDialog({ current, onClose, onSelect }: {
                 </p>}
                 {result.externalUnavailable && <p role="status" className={styles.status}>登録済みのお店から検索しています。</p>}
                 <ul className={styles.results}>
-                  {result.places.map(place => (
+                  {rankPlaces(result.places, near).map(({ place, meters }) => (
                     <li key={`${place.source}:${place.id}`}>
                       <button type="button" className={styles.result} onClick={() => choose(place)}>
                         <MapPin size={18} aria-hidden="true" />
@@ -196,6 +202,7 @@ function PlaceDialog({ current, onClose, onSelect }: {
                           <strong>{place.name}</strong>
                           <span>{place.address || regionLabel(place) || "所在地未登録"}</span>
                         </span>
+                        {meters !== null && <small className={styles.distance}>{formatDistance(meters)}</small>}
                       </button>
                     </li>
                   ))}
